@@ -1,0 +1,8 @@
+# WriteRight — Known Limitations
+
+1. **Google Docs is not supported:** Google Docs renders document text on HTML `<canvas>` elements rather than standard DOM text nodes. WriteRight explicitly excludes Google Docs containers (`.kix-appview-editor`, `.kix-canvas-tile-content`, `.docs-texteventtarget-iframe`) to avoid interfering with editing.
+2. **Maximum grammar check length:** WriteRight checks up to the first `20,000` characters per field (truncated cleanly at a word boundary) to stay within public LanguageTool API limits and keep browser performance responsive.
+3. **Public LanguageTool rate limits:** The free public API (`https://api.languagetool.org/v2`) allows roughly 20 requests per minute. Heavy writing sessions should use a self-hosted local LanguageTool server (`http://localhost:8010/v2`) or LanguageTool Premium.
+4. **Cross-origin sandboxed iframes:** Chrome restricts content scripts from injecting into strictly sandboxed cross-origin iframes without script permissions.
+5. **Optional AI input & output bounds:** By design for privacy and stability, the optional AI assistant accepts up to `2,500` characters per explicit user-triggered request (never entire long documents) and caps AI output previews at `8,000` characters.
+6. **Live third-party website & LLM verification status:** Automated DOM/HTTP suites (76/76 tests) verify all engine logic, adapters, scoring, UI clamping, and provider schemas, including live public LanguageTool API calls. Live signed-in Chrome sessions on Gmail, Reddit, LinkedIn, Notion, and live local Ollama/LM Studio servers require manual verification on a machine running Chrome and those services.

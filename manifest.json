@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "WriteRight — Grammar & Writing Assistant",
+  "short_name": "WriteRight",
+  "version": "1.0.0",
+  "description": "Real-time grammar, spelling, punctuation and style suggestions in every text box you write in.",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["https://api.languagetool.org/*"],
+  "optional_host_permissions": ["*://*/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "WriteRight",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["spell-engine.js", "grammar-engine.js", "editor-adapters.js", "content.js"],
+      "run_at": "document_idle",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ]
+}

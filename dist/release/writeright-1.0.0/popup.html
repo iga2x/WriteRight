@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>WriteRight</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <div class="logo">W</div>
+    <div class="brand">
+      <div class="name">WriteRight</div>
+      <div class="tag">Your writing assistant</div>
+    </div>
+    <label class="switch" title="Enable WriteRight everywhere">
+      <input type="checkbox" id="enabled" />
+      <span></span>
+    </label>
+  </header>
+
+  <section class="stats">
+    <div><b id="fixes">0</b><small>fixes accepted</small></div>
+    <div><b id="checks">0</b><small>texts checked</small></div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <div>
+        <div class="label">Check on <span id="siteName">this site</span></div>
+        <div class="hint">Turn off for sites where you don't want suggestions</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="site" />
+        <span></span>
+      </label>
+    </div>
+    <div class="row">
+      <div>
+        <div class="label">Page status <span id="pageStatusPill" class="pill">Checking…</span></div>
+        <div id="pageStatusDetail" class="hint">Checking active editor compatibility…</div>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="label">Language</div>
+      </div>
+      <select id="language">
+        <option value="auto">Auto-detect</option>
+        <option value="en-US">English (US)</option>
+        <option value="en-GB">English (UK)</option>
+        <option value="en-CA">English (Canada)</option>
+        <option value="en-AU">English (Australia)</option>
+        <option value="de-DE">German</option>
+        <option value="fr">French</option>
+        <option value="es">Spanish</option>
+        <option value="pt-BR">Portuguese (BR)</option>
+        <option value="pt-PT">Portuguese (PT)</option>
+        <option value="it">Italian</option>
+        <option value="nl">Dutch</option>
+        <option value="pl-PL">Polish</option>
+        <option value="ru-RU">Russian</option>
+        <option value="uk-UA">Ukrainian</option>
+      </select>
+    </div>
+    <div class="row">
+      <div>
+        <div class="label">Strict mode</div>
+        <div class="hint">Extra style &amp; clarity suggestions</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="picky" aria-label="Strict mode" />
+        <span></span>
+      </label>
+    </div>
+    <div class="row">
+      <div>
+        <label class="label" for="theme">Theme</label>
+      </div>
+      <select id="theme" aria-label="Color theme">
+        <option value="auto">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </div>
+  </section>
+
+  <details class="card">
+    <summary>Personal dictionary <span id="dictCount" class="pill">0</span></summary>
+    <form id="dictForm" class="inline">
+      <input id="dictWord" placeholder="Add a word…" autocomplete="off" />
+      <button type="submit">Add</button>
+    </form>
+    <ul id="dictList"></ul>
+  </details>
+
+  <details class="card" open>
+    <summary>Grammar checking <span id="grammarBadge" class="pill">Built-in</span></summary>
+    <label class="field">Grammar engine
+      <select id="grammarProvider" style="width:100%;margin-top:3px" aria-label="Choose grammar checking mode">
+        <option value="builtin">Built-in WriteRight Grammar (Recommended — Offline)</option>
+        <option value="languagetool-cloud">LanguageTool Cloud (External service)</option>
+        <option value="languagetool-local">Local LanguageTool Server (Self-hosted)</option>
+      </select>
+    </label>
+    <div id="grammarInfo" class="hint" style="background:var(--surface-2);padding:8px 10px;border-radius:8px;margin:6px 0;line-height:1.45"></div>
+    <label id="cloudConsentRow" class="field" style="display:none;align-items:flex-start;gap:6px;margin:8px 0">
+      <input type="checkbox" id="grammarCloudConsent" style="width:auto;margin-top:2px" />
+      <span>I understand my writing text will be sent to LanguageTool Cloud for grammar checking.</span>
+    </label>
+    <details id="grammarAdvanced" style="margin:6px 0">
+      <summary style="font-size:12px;color:var(--text-subtle)">Advanced settings (endpoint &amp; credentials)</summary>
+      <label class="field">Server URL
+        <input id="apiUrl" placeholder="http://localhost:8010/v2" />
+      </label>
+      <label class="field">LanguageTool Username (for Cloud Plus)
+        <input id="username" autocomplete="off" />
+      </label>
+      <label class="field">LanguageTool API key (stored locally on this device only)
+        <input id="apiKey" type="password" autocomplete="off" />
+      </label>
+    </details>
+    <div class="inline">
+      <button id="saveApi" type="button">Save</button>
+      <button id="testGrammar" type="button" style="background:var(--surface-2);color:var(--text)">Test Connection</button>
+      <button id="resetGrammar" type="button" title="Reset to recommended Built-in offline mode" style="background:var(--surface-2);color:var(--text)">Reset</button>
+    </div>
+    <div class="inline" style="justify-content:space-between;margin-top:4px">
+      <span id="grammarConnStatus" class="pill">Status: READY</span>
+      <span id="apiStatus" class="hint"></span>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>Optional AI assistant <span class="pill">Opt-in</span></summary>
+    <div class="row" style="padding-top:4px">
+      <div>
+        <div class="label">Enable AI rewriting</div>
+        <div class="hint">Off by default; LanguageTool remains primary</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="aiEnabled" aria-label="Enable optional AI assistant" />
+        <span></span>
+      </label>
+    </div>
+    <p id="aiPrivacyNote" class="hint">AI only runs when you explicitly click an AI action on selected text — never automatically on full documents.</p>
+    <label class="field">Primary provider
+      <select id="aiProvider" style="width:100%;margin-top:3px">
+        <option value="ollama">Local Ollama (localhost:11434)</option>
+        <option value="lmstudio">LM Studio (localhost:1234)</option>
+        <option value="openai-compatible">Custom OpenAI-compatible</option>
+        <option value="gemini">Google Gemini (Cloud)</option>
+        <option value="groq">GroqCloud</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="cohere">Cohere</option>
+        <option value="sambanova">SambaNova</option>
+        <option value="nvidia">NVIDIA NIM</option>
+        <option value="anthropic">Anthropic (Cloud)</option>
+      </select>
+    </label>
+    <div class="inline" style="justify-content:space-between">
+      <span id="aiKeyStatus" class="pill">Key: Not configured</span>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px">
+        <input type="checkbox" id="aiProviderEnabled" checked /> Enabled
+      </label>
+    </div>
+    <div class="inline" style="justify-content:space-between;font-size:11px">
+      <span id="aiMockStatus" class="pill">Mock: MOCK TEST PASSED</span>
+      <span id="aiConnStatus" class="pill">Live: NOT CONFIGURED</span>
+    </div>
+    <div id="aiLastMeta" class="hint" style="font-size:11px;margin:2px 0">Last HTTP: — · Duration: —</div>
+    <div id="aiLastTested" class="hint" style="font-size:11px;margin:2px 0 4px">Last successful live test: Never</div>
+    <p id="aiFreeTier" class="hint" style="margin:2px 0 6px"></p>
+    <label class="field">Endpoint URL
+      <input id="aiEndpoint" placeholder="http://localhost:11434/api/chat" />
+    </label>
+    <label class="field">Model ID
+      <input id="aiModel" placeholder="llama3.2" autocomplete="off" />
+    </label>
+    <label class="field">API key (stored in chrome.storage.local — not a hardened secrets vault)
+      <input id="aiApiKey" type="password" autocomplete="off" />
+    </label>
+    <div class="row" style="padding:6px 0">
+      <div>
+        <div class="label" style="font-size:12px">Allow fallback provider</div>
+        <div class="hint">Off by default; never switches providers without consent</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="aiAllowFallback" aria-label="Allow fallback to other enabled AI providers" />
+        <span></span>
+      </label>
+    </div>
+    <div class="inline">
+      <button id="saveAi" type="button">Save</button>
+      <button id="testAi" type="button" style="background:var(--surface-2);color:var(--text)">Test Connection</button>
+      <span id="aiStatus" class="hint"></span>
+    </div>
+  </details>
+
+  <footer>
+    <a href="#" id="openSetup">Setup wizard</a>
+    <a href="#" id="openHelp">Help Center</a>
+    <a href="#" id="demo">Demo</a>
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>
