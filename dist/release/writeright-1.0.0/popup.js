@@ -107,7 +107,7 @@ const $ = (id) => document.getElementById(id);
 
 (async () => {
   const s = await chrome.storage.sync.get(DEFAULTS);
-  const localData = await chrome.storage.local.get({ fixes: 0, checks: 0, username: '', apiKey: '', aiApiKey: '', aiApiKeys: {}, aiTestHistory: {} });
+  const localData = await chrome.storage.local.get({ fixes: 0, checks: 0, username: '', apiKey: '', aiApiKey: '', aiApiKeys: {}, aiTestHistory: {}, dictionaryEntries: [] });
   const legacyCreds = await chrome.storage.sync.get({ username: '', apiKey: '' });
 
   // Current site & honest compatibility status
@@ -130,7 +130,13 @@ const $ = (id) => document.getElementById(id);
       return;
     }
     const url = (activeTab && activeTab.url) || '';
-    if (/^(chrome|edge|brave|about|devtools|view-source):/i.test(url) || /chromewebstore\.google\.com|chrome\.google\.com\/webstore/i.test(url)) {
+    const isProtected =
+      (globalThis.WriteRightPlatform &&
+        globalThis.WriteRightPlatform.adapters &&
+        globalThis.WriteRightPlatform.adapters.isProtectedBrowserUrl(url)) ||
+      /^(chrome|edge|brave|opera|vivaldi|about|devtools|view-source|moz-extension|chrome-extension|safari-web-extension):/i.test(url) ||
+      /chromewebstore\.google\.com|chrome\.google\.com\/webstore|addons\.mozilla\.org|microsoftedge\.microsoft\.com\/addons/i.test(url);
+    if (isProtected) {
       pill.textContent = 'Checking paused';
       detail.textContent = 'Browser-internal and extension store pages cannot be modified by extensions.';
       return;
@@ -202,46 +208,446 @@ const $ = (id) => document.getElementById(id);
     });
   }
 
-  // Dictionary
-  let dict = [...s.dictionary];
+  // Smart Personal Dictionary — Sequential Workflow:
+  // 1. Quick Add adds new words immediately.
+  // 2. Saved Words list displays each word with preview/status and "Add details" or "Edit".
+  // 3. Detailed Editor opens ONLY for an existing saved word and updates it in-place (never creates duplicates).
+  const Dict = globalThis.WriteRightDictionary;
+  let dictEntries = Dict
+    ? Dict.mergeLegacyAndRichEntries(s.dictionary || [], localData.dictionaryEntries || [])
+    : (s.dictionary || []).map((w) => ({ word: w, definition: '', formality: 'neutral', category: 'custom' }));
+  let editingWord = null;
+  let detailDirty = false;
+
+  const persistDict = async () => {
+    const plainWords = Dict ? Dict.extractWordList(dictEntries) : dictEntries.map((e) => e.word);
+    try {
+      await chrome.storage.local.set({ dictionaryEntries: dictEntries });
+      await chrome.storage.sync.set({ dictionary: plainWords });
+    } catch {
+      if ($('dictStatus')) $('dictStatus').textContent = 'Storage error saving dictionary.';
+    }
+  };
+
+  const closeDetailEditor = () => {
+    editingWord = null;
+    detailDirty = false;
+    if ($('dictDetailEditor')) $('dictDetailEditor').hidden = true;
+    if ($('dictRenameRow')) $('dictRenameRow').hidden = true;
+    if ($('dictContextHint')) $('dictContextHint').value = '';
+    if ($('dictAutofillStatus')) $('dictAutofillStatus').textContent = '';
+    if ($('dictSensePicker')) {
+      $('dictSensePicker').textContent = '';
+      $('dictSensePicker').hidden = true;
+    }
+    for (const id of ['dictDetWord', 'dictDetDef', 'dictDetPos', 'dictDetRelated', 'dictDetContexts', 'dictDetSynonyms', 'dictDetExamples', 'dictDetNotes', 'dictDetRef']) {
+      if ($(id)) $(id).value = '';
+    }
+    if ($('dictDetLang')) $('dictDetLang').value = 'English';
+    if ($('dictDetCat')) $('dictDetCat').value = 'custom';
+    if ($('dictDetFormality')) $('dictDetFormality').value = 'neutral';
+  };
+
+  const openDetailEditor = (entry) => {
+    if (!entry || !entry.word) return;
+    editingWord = entry.word;
+    detailDirty = false;
+    if ($('dictEditWordLabel')) $('dictEditWordLabel').textContent = entry.word;
+    if ($('dictDetWord')) $('dictDetWord').value = entry.word;
+    if ($('dictRenameRow')) $('dictRenameRow').hidden = true;
+    if ($('dictDetDef')) $('dictDetDef').value = entry.definition || '';
+    if ($('dictDetPos')) $('dictDetPos').value = entry.partOfSpeech || '';
+    if ($('dictDetLang')) $('dictDetLang').value = entry.language || 'English';
+    if ($('dictDetCat')) $('dictDetCat').value = entry.category || 'custom';
+    if ($('dictDetFormality')) $('dictDetFormality').value = entry.formality || 'neutral';
+    if ($('dictDetRelated')) $('dictDetRelated').value = (entry.relatedWords || []).join(', ');
+    if ($('dictDetContexts')) $('dictDetContexts').value = (entry.usageContexts || []).join(', ');
+    if ($('dictDetSynonyms')) $('dictDetSynonyms').value = (entry.synonyms || []).join(', ');
+    if ($('dictDetExamples')) $('dictDetExamples').value = (entry.examples || []).join('\n');
+    if ($('dictDetNotes')) $('dictDetNotes').value = entry.notes || '';
+    if ($('dictDetRef')) $('dictDetRef').value = entry.sourceReference || '';
+    if ($('dictDetailEditor')) $('dictDetailEditor').hidden = false;
+    if ($('dictDetDef')) $('dictDetDef').focus();
+  };
+
+  if ($('dictDetailEditor')) {
+    $('dictDetailEditor').addEventListener('input', () => { detailDirty = true; });
+    $('dictDetailEditor').addEventListener('change', () => { detailDirty = true; });
+  }
+
+  if ($('dictRenameToggle')) {
+    $('dictRenameToggle').addEventListener('click', () => {
+      if (!$('dictRenameRow')) return;
+      $('dictRenameRow').hidden = !$('dictRenameRow').hidden;
+      if (!$('dictRenameRow').hidden && $('dictDetWord')) $('dictDetWord').focus();
+    });
+  }
+
+  const applyAutofillFields = (sense, sourceLabel) => {
+    if (!sense) return;
+    const hasExisting =
+      ($('dictDetDef') && $('dictDetDef').value.trim()) ||
+      ($('dictDetPos') && $('dictDetPos').value.trim()) ||
+      ($('dictDetExamples') && $('dictDetExamples').value.trim());
+    let overwriteAll = true;
+    if (hasExisting && typeof window !== 'undefined' && typeof window.confirm === 'function') {
+      overwriteAll = window.confirm('Overwrite existing fields with auto-filled details? Click Cancel to fill only empty fields.');
+    }
+    const setField = (id, val) => {
+      const el = $(id);
+      if (!el || !val) return;
+      if (overwriteAll || !el.value.trim()) el.value = val;
+    };
+    setField('dictDetDef', sense.definition || '');
+    setField('dictDetPos', sense.partOfSpeech || '');
+    if ($('dictDetLang') && sense.language && (overwriteAll || !$('dictDetLang').value.trim())) $('dictDetLang').value = sense.language;
+    if ($('dictDetCat') && sense.category && (overwriteAll || $('dictDetCat').value === 'custom')) $('dictDetCat').value = sense.category;
+    if ($('dictDetFormality') && sense.formality && (overwriteAll || $('dictDetFormality').value === 'neutral')) $('dictDetFormality').value = sense.formality;
+    setField('dictDetRelated', Array.isArray(sense.relatedWords) ? sense.relatedWords.join(', ') : '');
+    setField('dictDetContexts', Array.isArray(sense.usageContexts) ? sense.usageContexts.join(', ') : '');
+    setField('dictDetSynonyms', Array.isArray(sense.synonyms) ? sense.synonyms.join(', ') : '');
+    setField('dictDetExamples', Array.isArray(sense.examples) ? sense.examples.join('\n') : '');
+    setField('dictDetNotes', sense.notes || '');
+    setField('dictDetRef', sense.sourceReference || sourceLabel || '');
+    detailDirty = true;
+    if ($('dictAutofillStatus')) {
+      $('dictAutofillStatus').textContent = `Auto-filled from ${sourceLabel || 'dictionary'}. Review and click Save details.`;
+    }
+  };
+
+  const showSensePicker = (senses, sourceLabel) => {
+    const picker = $('dictSensePicker');
+    if (!picker) return;
+    picker.textContent = '';
+    if (!Array.isArray(senses) || senses.length <= 1) {
+      picker.hidden = true;
+      return;
+    }
+    const title = document.createElement('div');
+    title.className = 'hint';
+    title.style.fontSize = '11px';
+    title.textContent = 'Multiple meanings found — choose one:';
+    picker.append(title);
+    for (const sense of senses) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'secondary';
+      btn.style.textAlign = 'left';
+      btn.style.fontSize = '11.5px';
+      btn.textContent = sense.label || sense.definition.slice(0, 60);
+      btn.onclick = () => {
+        applyAutofillFields(sense, sourceLabel);
+        picker.hidden = true;
+      };
+      picker.append(btn);
+    }
+    picker.hidden = false;
+  };
+
+  // Level 1: Built-in offline Auto-fill
+  if ($('dictAutoFill')) {
+    $('dictAutoFill').addEventListener('click', () => {
+      if (!editingWord || !Dict) return;
+      const hint = $('dictContextHint') ? $('dictContextHint').value.trim() : '';
+      const res = Dict.lookupBuiltinWord(editingWord, hint);
+      if (res.found && res.senses.length) {
+        if (res.ambiguous && !hint) {
+          showSensePicker(res.senses, res.sourceLabel);
+          if ($('dictAutofillStatus')) {
+            $('dictAutofillStatus').textContent = `Found ${res.senses.length} meanings in Built-in offline dictionary — select one below.`;
+          }
+        } else {
+          applyAutofillFields(res.senses[0], res.sourceLabel);
+          showSensePicker(res.senses.length > 1 ? res.senses : [], res.sourceLabel);
+        }
+      } else {
+        if ($('dictSensePicker')) $('dictSensePicker').hidden = true;
+        if ($('dictAutofillStatus')) {
+          $('dictAutofillStatus').textContent = `Not in built-in offline dictionary. Try "Online lookup" or "AI enrich", or enter details manually.`;
+        }
+      }
+    });
+  }
+
+  // Level 2: User-triggered public Online Dictionary lookup
+  if ($('dictOnlineLookup')) {
+    $('dictOnlineLookup').addEventListener('click', () => {
+      if (!editingWord || !Dict) return;
+      if ($('dictAutofillStatus')) $('dictAutofillStatus').textContent = 'Looking up word online…';
+      chrome.permissions.request({ origins: ['https://api.dictionaryapi.dev/*'] }, async (granted) => {
+        if (!granted) {
+          if ($('dictAutofillStatus')) $('dictAutofillStatus').textContent = 'Online dictionary permission was not granted.';
+          return;
+        }
+        try {
+          const res = await chrome.runtime.sendMessage({ type: 'dictOnlineLookup', word: editingWord });
+          if (!res || !res.ok) {
+            if ($('dictAutofillStatus')) $('dictAutofillStatus').textContent = (res && res.error) || 'Word not found online. Try "AI enrich" or manual entry.';
+            return;
+          }
+          const parsed = Dict.parseOnlineDictionaryResponse(editingWord, res.data);
+          if (!parsed.found) {
+            if ($('dictAutofillStatus')) $('dictAutofillStatus').textContent = 'No definitions found online. Try "AI enrich" or manual entry.';
+            return;
+          }
+          if (parsed.ambiguous) {
+            showSensePicker(parsed.senses, parsed.sourceLabel);
+            if ($('dictAutofillStatus')) $('dictAutofillStatus').textContent = `Found ${parsed.senses.length} meanings online — choose one below.`;
+          } else {
+            applyAutofillFields(parsed.senses[0], parsed.sourceLabel);
+          }
+        } catch {
+          if ($('dictAutofillStatus')) $('dictAutofillStatus').textContent = 'Online lookup failed. You can still edit details manually.';
+        }
+      });
+    });
+  }
+
+  // Level 3: User-triggered optional AI enrichment using existing configured AI provider
+  if ($('dictAiEnrich')) {
+    $('dictAiEnrich').addEventListener('click', async () => {
+      if (!editingWord || !Dict) return;
+      const hint = $('dictContextHint') ? $('dictContextHint').value.trim() : '';
+      if ($('dictAutofillStatus')) $('dictAutofillStatus').textContent = 'Generating details with your configured AI provider…';
+      try {
+        const res = await chrome.runtime.sendMessage({
+          type: 'dictAiEnrich',
+          word: editingWord,
+          contextHint: hint,
+          userTriggered: true,
+        });
+        if (!res || res.error) {
+          if ($('dictAutofillStatus')) $('dictAutofillStatus').textContent = (res && res.error) || 'AI enrichment unavailable.';
+          return;
+        }
+        const parsed = Dict.parseAiEnrichmentResponse(editingWord, res.rawText, res);
+        if (!parsed.ok) {
+          if ($('dictAutofillStatus')) $('dictAutofillStatus').textContent = parsed.error || 'Could not parse AI suggestion.';
+          return;
+        }
+        if ($('dictSensePicker')) $('dictSensePicker').hidden = true;
+        applyAutofillFields(parsed.entry, parsed.sourceLabel);
+      } catch {
+        if ($('dictAutofillStatus')) $('dictAutofillStatus').textContent = 'Could not reach background worker for AI enrichment.';
+      }
+    });
+  }
+
   const renderDict = () => {
-    $('dictCount').textContent = dict.length;
+    $('dictCount').textContent = dictEntries.length;
     const ul = $('dictList');
     ul.textContent = '';
-    if (!dict.length) {
+    const query = $('dictSearch') ? $('dictSearch').value.trim() : '';
+    const visible = Dict ? Dict.searchEntries(dictEntries, query) : dictEntries;
+    if (!visible.length) {
       const li = document.createElement('li');
       li.className = 'hint';
-      li.textContent = 'Words you add will never be flagged as misspelled.';
+      li.textContent = dictEntries.length
+        ? 'No matching dictionary entries.'
+        : 'Words you add will never be flagged as misspelled.';
       ul.append(li);
       return;
     }
-    for (const w of [...dict].sort((a, b) => a.localeCompare(b))) {
+    for (const entry of visible) {
+      const hasDet = Dict ? Dict.hasDetails(entry) : !!entry.definition;
       const li = document.createElement('li');
-      const span = document.createElement('span');
-      span.textContent = w;
+      const head = document.createElement('div');
+      head.className = 'dict-row-head';
+
+      const wordSpan = document.createElement('span');
+      wordSpan.className = 'dict-row-word';
+      wordSpan.textContent = entry.word;
+      wordSpan.title = 'Click to expand saved details';
+
+      const preview = document.createElement('div');
+      preview.className = 'dict-row-preview';
+      preview.textContent = entry.definition
+        ? entry.definition
+        : (hasDet ? `${entry.category || 'custom'} · ${entry.formality || 'neutral'}` : 'Details not added');
+
+      const body = document.createElement('div');
+      body.className = 'dict-row-body';
+      body.style.display = 'none';
+      const addMeta = (label, val) => {
+        if (!val) return;
+        const d = document.createElement('div');
+        const b = document.createElement('strong');
+        b.textContent = label + ': ';
+        d.append(b, document.createTextNode(val));
+        body.append(d);
+      };
+      addMeta('Meaning', entry.definition);
+      addMeta('Part of speech', entry.partOfSpeech);
+      addMeta('Related', (entry.relatedWords || []).join(', '));
+      addMeta('Contexts', (entry.usageContexts || []).join(', '));
+      addMeta('Synonyms', (entry.synonyms || []).join(', '));
+      addMeta('Examples', (entry.examples || []).join(' · '));
+      addMeta('Notes', entry.notes);
+      addMeta('Reference', entry.sourceReference);
+      if (!body.childNodes.length) {
+        const empty = document.createElement('div');
+        empty.textContent = 'Details not added yet. Click "Add details" to add meaning or context.';
+        body.append(empty);
+      }
+      wordSpan.onclick = () => {
+        body.style.display = body.style.display === 'none' ? 'block' : 'none';
+      };
+
+      head.append(wordSpan);
+      if (entry.formality && entry.formality !== 'neutral') {
+        const tag = document.createElement('span');
+        tag.className = 'dict-tag';
+        tag.textContent = entry.formality;
+        head.append(tag);
+      } else if (entry.category && entry.category !== 'custom') {
+        const tag = document.createElement('span');
+        tag.className = 'dict-tag';
+        tag.textContent = entry.category;
+        head.append(tag);
+      }
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.textContent = hasDet ? 'Edit' : 'Add details';
+      editBtn.title = hasDet ? 'Edit details' : 'Add meaning and context';
+      editBtn.style.fontSize = '11px';
+      editBtn.onclick = () => openDetailEditor(entry);
+
       const del = document.createElement('button');
+      del.type = 'button';
       del.textContent = '×';
-      del.title = 'Remove';
-      del.onclick = () => {
-        dict = dict.filter((x) => x !== w);
-        chrome.storage.sync.set({ dictionary: dict });
+      del.title = 'Delete';
+      del.onclick = async () => {
+        if (editingWord && editingWord.toLowerCase() === entry.word.toLowerCase()) {
+          closeDetailEditor();
+        }
+        if (Dict) {
+          dictEntries = Dict.deleteEntry(dictEntries, entry.word).entries;
+        } else {
+          dictEntries = dictEntries.filter((x) => x.word !== entry.word);
+        }
+        await persistDict();
         renderDict();
       };
-      li.append(span, del);
+
+      head.append(editBtn, del);
+      li.append(head, preview, body);
       ul.append(li);
     }
   };
   renderDict();
-  $('dictForm').addEventListener('submit', (e) => {
+
+  // Quick Add — NEW words only
+  $('dictForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const w = $('dictWord').value.trim();
-    if (w && !dict.includes(w)) {
-      dict.push(w);
-      chrome.storage.sync.set({ dictionary: dict });
-      renderDict();
+    if (!w) return;
+    if (Dict) {
+      const res = Dict.addOrUpdateEntry(dictEntries, { word: w }, { allowUpdate: false });
+      if (res.ok) {
+        dictEntries = res.entries;
+        await persistDict();
+        if ($('dictStatus')) $('dictStatus').textContent = `Added "${w}" ✓ Click "Add details" to add meaning.`;
+      } else if (res.reason === 'duplicate' && $('dictStatus')) {
+        $('dictStatus').textContent = `"${w}" is already in your dictionary.`;
+      } else if ($('dictStatus')) {
+        $('dictStatus').textContent = 'Enter a valid word.';
+      }
     }
     $('dictWord').value = '';
+    renderDict();
   });
+
+  if ($('dictSearch')) {
+    $('dictSearch').addEventListener('input', () => renderDict());
+  }
+
+  // Detailed Editor Save — updates EXISTING word in-place (never creates a duplicate)
+  if ($('dictDetSave')) {
+    $('dictDetSave').addEventListener('click', async () => {
+      if (!editingWord || !Dict) return;
+      const renameOpen = $('dictRenameRow') && !$('dictRenameRow').hidden;
+      const nextWord = renameOpen && $('dictDetWord') ? $('dictDetWord').value.trim() : editingWord;
+      const res = Dict.updateExistingEntry(dictEntries, editingWord, {
+        word: nextWord,
+        definition: $('dictDetDef') ? $('dictDetDef').value : '',
+        partOfSpeech: $('dictDetPos') ? $('dictDetPos').value : '',
+        language: $('dictDetLang') ? $('dictDetLang').value : 'English',
+        category: $('dictDetCat') ? $('dictDetCat').value : 'custom',
+        formality: $('dictDetFormality') ? $('dictDetFormality').value : 'neutral',
+        relatedWords: $('dictDetRelated') ? $('dictDetRelated').value : '',
+        usageContexts: $('dictDetContexts') ? $('dictDetContexts').value : '',
+        synonyms: $('dictDetSynonyms') ? $('dictDetSynonyms').value : '',
+        examples: $('dictDetExamples') ? $('dictDetExamples').value : '',
+        notes: $('dictDetNotes') ? $('dictDetNotes').value : '',
+        sourceReference: $('dictDetRef') ? $('dictDetRef').value : '',
+      });
+      if (!res.ok) {
+        if ($('dictStatus')) {
+          $('dictStatus').textContent = res.reason === 'duplicate'
+            ? `"${nextWord}" already exists in your dictionary.`
+            : 'Could not update entry.';
+        }
+        return;
+      }
+      dictEntries = res.entries;
+      await persistDict();
+      const savedWord = res.entry.word;
+      closeDetailEditor();
+      if ($('dictStatus')) $('dictStatus').textContent = `Updated details for "${savedWord}" ✓`;
+      renderDict();
+    });
+  }
+
+  if ($('dictDetCancel')) {
+    $('dictDetCancel').addEventListener('click', () => {
+      if (detailDirty && typeof window !== 'undefined' && typeof window.confirm === 'function') {
+        if (!window.confirm('Discard unsaved changes to this dictionary entry?')) return;
+      }
+      closeDetailEditor();
+    });
+  }
+
+  if ($('dictExport')) {
+    $('dictExport').addEventListener('click', () => {
+      if (!Dict) return;
+      const json = Dict.exportDictionaryJson(dictEntries);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'writeright-dictionary.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if ($('dictStatus')) $('dictStatus').textContent = `Exported ${dictEntries.length} entries ✓`;
+    });
+  }
+
+  if ($('dictImport') && $('dictImportFile')) {
+    $('dictImport').addEventListener('click', () => $('dictImportFile').click());
+    $('dictImportFile').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file || !Dict) return;
+      try {
+        const text = await file.text();
+        const mode = $('dictImportMode') ? $('dictImportMode').value : 'merge';
+        const res = Dict.importDictionaryJson(dictEntries, text, mode);
+        if (!res.ok) {
+          if ($('dictStatus')) $('dictStatus').textContent = res.error || 'Import failed.';
+        } else {
+          dictEntries = res.entries;
+          await persistDict();
+          renderDict();
+          if ($('dictStatus')) {
+            $('dictStatus').textContent = `Imported ${res.added} entries (${res.duplicates} duplicates, ${res.skipped} skipped) ✓`;
+          }
+        }
+      } catch {
+        if ($('dictStatus')) $('dictStatus').textContent = 'Could not read JSON file.';
+      }
+      e.target.value = '';
+    });
+  }
 
   // Guided Grammar Checking Settings
   const renderGrammarMode = (mode) => {
@@ -542,6 +948,24 @@ const $ = (id) => document.getElementById(id);
           }
         });
       });
+    }
+  }
+
+  if ($('aboutVersion') && chrome.runtime && typeof chrome.runtime.getManifest === 'function') {
+    try {
+      const m = chrome.runtime.getManifest();
+      if (m && m.version) $('aboutVersion').textContent = 'v' + m.version;
+    } catch { /* ignore */ }
+  }
+  if ($('aboutBrowser')) {
+    const det = globalThis.WriteRightPlatform && globalThis.WriteRightPlatform.detection
+      ? globalThis.WriteRightPlatform.detection.detectBrowser()
+      : { name: 'Chromium / WebExtensions', family: 'chromium' };
+    $('aboutBrowser').textContent = det.name || 'Unknown Browser';
+    if ($('aboutBuild')) {
+      $('aboutBuild').textContent = det.family === 'gecko'
+        ? 'Manifest V3 (Firefox Event Page · Offline-first)'
+        : 'Manifest V3 (Chromium Service Worker · Offline-first)';
     }
   }
 

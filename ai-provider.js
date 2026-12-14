@@ -1070,6 +1070,61 @@
     throw lastErr || new Error('AI request failed.');
   }
 
+  // Level 3: User-triggered dictionary word enrichment reusing the existing AI provider architecture.
+  // Sends ONLY the single word and optional short context hint — never any user writing content.
+  async function enrichDictionaryWord({ word, contextHint = '', config, userTriggered = false, timeoutMs }) {
+    if (!userTriggered) {
+      throw new Error('AI dictionary enrichment must be explicitly triggered by the user.');
+    }
+    const cleanWord = typeof word === 'string' ? word.trim().slice(0, 60) : '';
+    if (!cleanWord) throw new Error('A dictionary word is required.');
+    if (!config || !config.aiProvider) {
+      throw new Error('Configure an AI provider in Optional AI assistant settings first.');
+    }
+    const primaryId = config.aiProvider;
+    const adapter = providers.get(primaryId);
+    if (!adapter) throw new Error(`Unknown AI provider: ${primaryId}`);
+    const preset = PROVIDER_PRESETS[primaryId] || {};
+    const resolvedEndpoint = config.aiEndpoint || preset.endpoint || '';
+    const isLocal = isLocalEndpoint(resolvedEndpoint);
+    if ((preset.requiresKey || (!isLocal && primaryId === 'openai-compatible')) && !config.aiApiKey) {
+      throw new Error(`Configure your ${preset.label || primaryId} API key in Optional AI assistant settings to use AI enrichment.`);
+    }
+
+    const cleanHint = typeof contextHint === 'string' ? contextHint.trim().slice(0, 120) : '';
+    const system =
+      'You are a lexicography assistant. Return ONLY a single valid JSON object (no markdown fences, no commentary) with keys: ' +
+      '"definition" (concise plain-English string), "partOfSpeech" (string), "language" (string), ' +
+      '"category" (one of: custom, informal, abbreviation, acronym, technical, brand, proper-noun, regional, dialect, name), ' +
+      '"formality" (one of: neutral, informal, formal, technical), ' +
+      '"relatedWords" (array of up to 4 strings), "usageContexts" (array of up to 4 strings), ' +
+      '"synonyms" (array of up to 4 strings), "examples" (array of 1-3 short sentences), "notes" (short optional string). ' +
+      'Do not invent authoritative dictionary citations.';
+    const user = cleanHint
+      ? `Define and classify the word "${cleanWord}" in the context of: ${cleanHint}.`
+      : `Define and classify the word "${cleanWord}".`;
+
+    const effectiveTimeout =
+      typeof timeoutMs === 'number' && timeoutMs > 0
+        ? timeoutMs
+        : (isLocal ? LOCAL_AI_TIMEOUT_MS : AI_TIMEOUT_MS);
+
+    const out = await adapter.request({
+      endpoint: config.aiEndpoint,
+      model: config.aiModel,
+      apiKey: config.aiApiKey || '',
+      system,
+      user,
+      timeoutMs: effectiveTimeout,
+      maxTokens: 512,
+    });
+    return {
+      rawText: sanitizeAiOutput(out.text),
+      provider: out.provider || primaryId,
+      model: out.model || config.aiModel || preset.model || '',
+    };
+  }
+
   const api = {
     MAX_AI_INPUT_CHARS,
     MAX_AI_OUTPUT_CHARS,
@@ -1088,6 +1143,7 @@
     listLocalModels,
     testProviderConnection,
     runAiAction,
+    enrichDictionaryWord,
   };
 
   if (typeof module !== 'undefined' && module.exports) {

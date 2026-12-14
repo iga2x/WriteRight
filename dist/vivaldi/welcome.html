@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Welcome to WriteRight</title>
+  <link rel="icon" href="icons/icon32.png" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #1f2328; background: linear-gradient(180deg, #eafaf5 0, #f6f7f9 320px); }
+    main { max-width: 760px; margin: 0 auto; padding: 48px 24px 80px; }
+    .hero { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+    .hero img { width: 56px; height: 56px; }
+    h1 { margin: 0; font-size: 30px; }
+    p.lead { color: #4b5563; margin-top: 4px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 18px 0 28px; font-size: 13px; color: #4b5563; }
+    .legend span::before { content: ""; display: inline-block; width: 18px; height: 0; border-bottom: 2px solid var(--c); margin-right: 6px; vertical-align: middle; }
+    section { background: #fff; border-radius: 14px; padding: 20px 22px; margin-bottom: 18px; box-shadow: 0 0 0 1px #eceef1, 0 4px 16px rgba(17,24,39,.04); }
+    h2 { font-size: 15px; margin: 0 0 10px; }
+    textarea, input, .editor { width: 100%; font: inherit; color: inherit; border: 1px solid #dcdfe4; border-radius: 10px; padding: 12px 14px; background: #fff; }
+    textarea { min-height: 150px; resize: vertical; }
+    .editor { min-height: 140px; outline: none; }
+    textarea:focus, input:focus, .editor:focus { border-color: #15c39a; box-shadow: 0 0 0 3px rgba(21,195,154,.18); outline: none; }
+    ol { padding-left: 20px; color: #4b5563; }
+    kbd { background: #f1f3f5; border-radius: 4px; padding: 1px 5px; font-size: 13px; }
+    @media (prefers-color-scheme: dark) {
+      body { color: #eef1f5; background: linear-gradient(180deg, #0f2420 0, #111418 320px); }
+      p.lead, .legend, ol { color: #9aa4b2; }
+      section { background: #1a1f26; box-shadow: 0 0 0 1px #28303b, 0 4px 16px rgba(0,0,0,.25); }
+      textarea, input, .editor { background: #14181e; border-color: #343e4c; color: #eef1f5; }
+      kbd { background: #242b35; color: #eef1f5; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="hero">
+      <img src="icons/icon128.png" alt="" />
+      <div>
+        <h1>WriteRight is ready ✍️</h1>
+        <p class="lead">Click into any box below to test offline spelling and grammar suggestions. WriteRight provides browser-specific Manifest V3 builds for Chrome, Edge, Brave, Opera, Vivaldi, and Firefox, and works across supported standard and rich-text writing areas.</p>
+      </div>
+    </div>
+    <div class="legend">
+      <span style="--c:#e5484d">Correctness</span>
+      <span style="--c:#2f80ed">Clarity</span>
+      <span style="--c:#16a34a">Engagement</span>
+      <span style="--c:#8b5cf6">Delivery</span>
+    </div>
+
+    <section>
+      <h2>Textarea</h2>
+      <textarea spellcheck="false">Their going to the libary tomorow to returned the books. I has alot of work to do, but i will try to finish it before the the deadline. Me and him was planning on meeting at 5pm, irregardless of the whether.</textarea>
+    </section>
+
+    <section>
+      <h2>Rich text editor (contenteditable)</h2>
+      <div class="editor" contenteditable="true" spellcheck="false">
+        <p>Hi Sarah,</p>
+        <p>I wanted to let you know that we recieved your application and we will review it in the the next few days. Its a very unique proposal and we're really excited about it.</p>
+        <p>Thanks for you patience,<br />Alex</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Single-line input</h2>
+      <input type="text" value="This sentense have a error in it" spellcheck="false" />
+    </section>
+
+    <section>
+      <h2>How to use</h2>
+      <ol>
+        <li>Hover or click an underlined word to see the suggestion card, then click a suggestion to apply it.</li>
+        <li>Click the round badge in the corner of a text box to open the full review panel with your writing score.</li>
+        <li>Use <b>Accept all</b> to fix everything at once, or <b>Dismiss</b> / <b>Add to dictionary</b> to skip.</li>
+        <li>Press <kbd>Esc</kbd> to close cards and the panel. Toggle sites, language and strict mode from the toolbar icon.</li>
+      </ol>
+    </section>
+  </main>
+  <!-- Content scripts don't run on extension pages, so load them directly here -->
+  <script src="spell-engine.js"></script>
+  <script src="personal-dictionary.js"></script>
+  <script src="grammar-engine.js"></script>
+  <script src="src/editors/framework-adapter.js"></script>
+  <script src="src/editors/editor-classifier.js"></script>
+  <script src="src/editors/textarea-adapter.js"></script>
+  <script src="src/editors/contenteditable-adapter.js"></script>
+  <script src="src/editors/shadow-dom-adapter.js"></script>
+  <script src="src/editors/iframe-adapter.js"></script>
+  <script src="src/editors/editor-registry.js"></script>
+  <script src="src/editors/editor-lifecycle.js"></script>
+  <script src="editor-adapters.js"></script>
+  <script src="content.js"></script>
+</body>
+</html>

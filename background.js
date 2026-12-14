@@ -472,6 +472,55 @@ async function listAiLocalModels(msg) {
   });
 }
 
+// Level 2: User-triggered public online dictionary lookup (sends ONLY the single word)
+async function dictOnlineLookup({ word } = {}) {
+  const clean = typeof word === 'string' ? word.trim().slice(0, 60) : '';
+  if (!clean) return { ok: false, error: 'Enter a word to look up.' };
+  const controller = new AbortController();
+  const timer = setTimeout(() => { try { controller.abort('timeout'); } catch { /* ignore */ } }, 10000);
+  try {
+    const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(clean)}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (res.status === 404) {
+      return { ok: false, notFound: true, error: `No online dictionary entry found for "${clean}".` };
+    }
+    if (res.status === 429) {
+      return { ok: false, rateLimited: true, error: 'Online dictionary rate limit reached. Try again shortly.' };
+    }
+    if (!res.ok) {
+      return { ok: false, error: `Online dictionary returned HTTP ${res.status}.` };
+    }
+    const data = await res.json();
+    return { ok: true, data };
+  } catch {
+    return {
+      ok: false,
+      error: controller.signal.aborted
+        ? 'Online dictionary request timed out.'
+        : 'Could not reach the online dictionary. Check your internet connection.',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Level 3: User-triggered AI dictionary enrichment reusing existing configured AI provider
+async function dictAiEnrich(msg = {}) {
+  if (!AI || typeof AI.enrichDictionaryWord !== 'function') {
+    throw new Error('AI enrichment module is unavailable.');
+  }
+  const config = await loadAiConfig();
+  return AI.enrichDictionaryWord({
+    word: msg.word,
+    contextHint: msg.contextHint || '',
+    config,
+    userTriggered: !!msg.userTriggered,
+  });
+}
+
 async function testGrammarConnection({ provider, apiUrl, username, apiKey } = {}) {
   const p = VALID_GRAMMAR_PROVIDERS.has(provider) ? provider : 'builtin';
   if (p === 'builtin') {
@@ -654,6 +703,18 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
         });
       return true; // async response
     }
+    if (msg.type === 'dictOnlineLookup') {
+      dictOnlineLookup(msg)
+        .then(sendResponse)
+        .catch((e) => sendResponse({ ok: false, error: (e && e.message) || 'Online dictionary lookup failed.' }));
+      return true;
+    }
+    if (msg.type === 'dictAiEnrich') {
+      dictAiEnrich(msg)
+        .then(sendResponse)
+        .catch((e) => sendResponse({ error: (e && e.message) || 'AI enrichment failed.' }));
+      return true;
+    }
     if (msg && msg.type === 'clearCache') {
       memCache.clear();
       if (chrome.storage && chrome.storage.session) {
@@ -685,6 +746,8 @@ if (typeof module !== 'undefined' && module.exports) {
     loadAiConfig,
     runAi,
     testAiConnection,
+    dictOnlineLookup,
+    dictAiEnrich,
     _resetForTests: () => {
       memCache.clear();
       inFlightBySender.clear();

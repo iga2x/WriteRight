@@ -99,7 +99,7 @@
 
     <section id="dictionary">
       <h2>8. Personal Dictionary</h2>
-      <p>Click <strong>Add to dictionary</strong> on any spelling card, or manage your word list in the popup under <strong>Personal dictionary</strong>. Added words will not be flagged as misspelled.</p>
+      <p>Use <strong>Quick Add</strong> to save a word immediately so it is never flagged as misspelled. Click <strong>Add details</strong> (or <strong>Edit</strong>) on any saved word to add meanings, formality, usage contexts, and examples — manually or using 3-level <strong>Auto-fill details</strong> (Level 1 built-in offline dictionary, optional Level 2 online lookup via <code>dictionaryapi.dev</code> sending only the single word, or optional Level 3 AI enrichment using your configured AI provider). You can also export and import your dictionary as JSON.</p>
     </section>
 
     <section id="actions">
@@ -123,7 +123,16 @@
         <li><strong>Local server UNAVAILABLE:</strong> Make sure Docker/Ollama/LM Studio is running and listening on the configured port.</li>
         <li><strong>HTTP 401 / 403:</strong> Check that your API key is valid and matches the selected provider.</li>
         <li><strong>HTTP 429 / 503:</strong> Rate limit or temporary provider demand spike — wait a moment and retry, or click <strong>Reset</strong> in Grammar checking to return to Built-in offline mode.</li>
-        <li><strong>Google Docs:</strong> Google Docs renders on canvas and is intentionally excluded to avoid interfering with editing.</li>
+        <li><strong>Google Docs / Word Online:</strong> Canvas-based document editors are intentionally reported as unsupported to avoid interfering with editing.</li>
+      </ul>
+    </section>
+
+    <section id="browsers">
+      <h2>12. Browser Compatibility &amp; Installation</h2>
+      <p>WriteRight provides browser-specific Manifest V3 packages for <strong>Chrome</strong>, <strong>Edge</strong>, <strong>Brave</strong>, <strong>Opera</strong>, <strong>Vivaldi</strong>, and <strong>Mozilla Firefox (115+)</strong>. Safari requires conversion on macOS with Xcode.</p>
+      <ul>
+        <li><strong>Website permissions:</strong> WriteRight requests only <code>storage</code> and <code>activeTab</code> by default. Extra origin permissions are requested only when you configure an optional external server or AI provider.</li>
+        <li><strong>Editor detection:</strong> Automatically detects standard <code>&lt;textarea&gt;</code>, text inputs, <code>contenteditable</code>, ARIA <code>role="textbox"</code>, supported rich-text editors, open Shadow DOM, and accessible same-origin iframes. Browser-internal pages, closed Shadow DOM, password/payment/OTP fields, navigation search boxes, and code editors are skipped.</li>
       </ul>
     </section>
   </main>

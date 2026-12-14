@@ -87,10 +87,82 @@
   <details class="card">
     <summary>Personal dictionary <span id="dictCount" class="pill">0</span></summary>
     <form id="dictForm" class="inline">
-      <input id="dictWord" placeholder="Add a word…" autocomplete="off" />
+      <input id="dictWord" placeholder="Add a new word (e.g. bro)…" autocomplete="off" aria-label="Quick add word" />
       <button type="submit">Add</button>
     </form>
+    <input id="dictSearch" class="dict-search" placeholder="Search saved words…" autocomplete="off" aria-label="Search personal dictionary" />
+    <div id="dictStatus" class="hint" aria-live="polite" style="margin:4px 0"></div>
     <ul id="dictList"></ul>
+    <div id="dictDetailEditor" class="dict-detail-box" hidden>
+      <div class="dict-edit-header">
+        <div>
+          <div style="font-size:11px;color:var(--text-muted)">Editing saved word</div>
+          <strong id="dictEditWordLabel" style="font-size:14px"></strong>
+        </div>
+        <button type="button" id="dictRenameToggle" class="secondary" style="font-size:11px;padding:3px 7px">Edit word</button>
+      </div>
+      <div class="dict-form-grid">
+        <label id="dictRenameRow" class="field" hidden>Rename word <input id="dictDetWord" autocomplete="off" /></label>
+        <div class="dict-autofill-bar" style="margin:6px 0;padding:6px 8px;border-radius:6px;background:var(--surface);border:1px solid var(--divider)">
+          <input id="dictContextHint" placeholder="Optional context (e.g. finance vs river)" autocomplete="off" style="width:100%;font-size:11.5px;margin-bottom:5px" aria-label="Optional meaning context" />
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" id="dictAutoFill" style="font-size:11.5px;padding:4px 8px">Auto-fill details</button>
+            <button type="button" id="dictOnlineLookup" class="secondary" style="font-size:11.5px;padding:4px 8px" title="Look up this single word online (dictionaryapi.dev)">Online lookup</button>
+            <button type="button" id="dictAiEnrich" class="secondary" style="font-size:11.5px;padding:4px 8px" title="Generate suggested details using your configured AI provider">AI enrich</button>
+          </div>
+          <div id="dictAutofillStatus" class="hint" aria-live="polite" style="font-size:11px;margin-top:4px"></div>
+          <div id="dictSensePicker" hidden style="margin-top:6px;display:flex;flex-direction:column;gap:4px"></div>
+        </div>
+        <label class="field" title="A simple explanation of what this word means">Definition / meaning <input id="dictDetDef" placeholder="Informal shortening of brother…" /></label>
+        <div class="dict-two-col">
+          <label class="field" title="Role in a sentence, such as Noun, Verb, Adjective, or Abbreviation">Part of speech <input id="dictDetPos" placeholder="Noun / form of address" /></label>
+          <label class="field">Language <input id="dictDetLang" value="English" /></label>
+        </div>
+        <div class="dict-two-col">
+          <label class="field" title="Kind of word (slang, acronym, product name, technical term, etc.)">Category
+            <select id="dictDetCat">
+              <option value="custom">Custom</option>
+              <option value="informal">Informal / Slang</option>
+              <option value="abbreviation">Abbreviation</option>
+              <option value="acronym">Acronym</option>
+              <option value="technical">Technical</option>
+              <option value="brand">Brand / Product</option>
+              <option value="proper-noun">Proper noun</option>
+              <option value="regional">Regional</option>
+              <option value="dialect">Dialect</option>
+              <option value="name">Personal name</option>
+            </select>
+          </label>
+          <label class="field" title="Whether this word fits casual chat, formal writing, or technical docs">Formality
+            <select id="dictDetFormality">
+              <option value="neutral">Neutral</option>
+              <option value="informal">Informal</option>
+              <option value="formal">Formal</option>
+              <option value="technical">Technical</option>
+            </select>
+          </label>
+        </div>
+        <label class="field" title="Closely connected words, e.g. brother for bro">Related words <input id="dictDetRelated" placeholder="brother, sibling" /></label>
+        <label class="field" title="Where this word is normally used, e.g. casual chat, work email, tech docs">Usage contexts <input id="dictDetContexts" placeholder="Casual conversation, messaging, social media" /></label>
+        <label class="field" title="Other words with a similar meaning">Synonyms <input id="dictDetSynonyms" placeholder="mate, buddy" /></label>
+        <label class="field">Example sentences (one per line) <textarea id="dictDetExamples" rows="2" placeholder="Thanks, bro!&#10;My bro helped me yesterday."></textarea></label>
+        <label class="field">Notes <input id="dictDetNotes" placeholder="Optional personal notes…" /></label>
+        <label class="field">Source reference <input id="dictDetRef" placeholder="Built-in, online, AI, or personal note" /></label>
+        <div class="actions" style="display:flex;gap:6px;margin-top:8px">
+          <button type="button" id="dictDetSave">Save details</button>
+          <button type="button" id="dictDetCancel" class="secondary">Cancel</button>
+        </div>
+      </div>
+    </div>
+    <div class="dict-io">
+      <button type="button" id="dictExport" class="secondary">Export JSON</button>
+      <select id="dictImportMode" aria-label="Import mode" style="flex:1;font-size:11.5px;padding:4px 6px">
+        <option value="merge">Import: Merge</option>
+        <option value="replace">Import: Replace</option>
+      </select>
+      <button type="button" id="dictImport" class="secondary">Import JSON</button>
+      <input type="file" id="dictImportFile" accept=".json,application/json" style="display:none" />
+    </div>
   </details>
 
   <details class="card" open>
@@ -196,12 +268,24 @@
     </div>
   </details>
 
+  <details class="card">
+    <summary>About WriteRight <span id="aboutVersion" class="pill">v1.0.0</span></summary>
+    <div style="font-size:12px;color:var(--text-subtle);line-height:1.5">
+      <div><strong>Detected browser:</strong> <span id="aboutBrowser">Detecting…</span></div>
+      <div><strong>Build type:</strong> <span id="aboutBuild">Manifest V3 (Offline-first)</span></div>
+      <div style="margin-top:4px">Built-in offline spelling &amp; grammar, Smart Personal Dictionary, universal editor detection, optional LanguageTool, and opt-in AI rewriting.</div>
+      <div class="hint" style="margin-top:4px">Browser detection identifies your runtime environment; website support still depends on each editor's DOM compatibility.</div>
+    </div>
+  </details>
+
   <footer>
     <a href="#" id="openSetup">Setup wizard</a>
     <a href="#" id="openHelp">Help Center</a>
     <a href="#" id="demo">Demo</a>
   </footer>
 
+  <script src="src/platform/browser-detection.js"></script>
+  <script src="personal-dictionary.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

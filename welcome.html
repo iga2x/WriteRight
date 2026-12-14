@@ -38,7 +38,7 @@
       <img src="icons/icon128.png" alt="" />
       <div>
         <h1>WriteRight is ready ✍️</h1>
-        <p class="lead">Click into any box below to see real-time suggestions. It works the same on Gmail, LinkedIn, Reddit, Notion, and almost any site.</p>
+        <p class="lead">Click into any box below to test offline spelling and grammar suggestions. WriteRight provides browser-specific Manifest V3 builds for Chrome, Edge, Brave, Opera, Vivaldi, and Firefox, and works across supported standard and rich-text writing areas.</p>
       </div>
     </div>
     <div class="legend">
@@ -79,7 +79,16 @@
   </main>
   <!-- Content scripts don't run on extension pages, so load them directly here -->
   <script src="spell-engine.js"></script>
+  <script src="personal-dictionary.js"></script>
   <script src="grammar-engine.js"></script>
+  <script src="src/editors/framework-adapter.js"></script>
+  <script src="src/editors/editor-classifier.js"></script>
+  <script src="src/editors/textarea-adapter.js"></script>
+  <script src="src/editors/contenteditable-adapter.js"></script>
+  <script src="src/editors/shadow-dom-adapter.js"></script>
+  <script src="src/editors/iframe-adapter.js"></script>
+  <script src="src/editors/editor-registry.js"></script>
+  <script src="src/editors/editor-lifecycle.js"></script>
   <script src="editor-adapters.js"></script>
   <script src="content.js"></script>
 </body>
