@@ -18,7 +18,7 @@
 
 ## 2. Manual Chrome Verification Results
 
-> **Environment Blocker:** Automated Chrome DevTools connection remained unavailable (`ENOENT` on `C:\Users\Dark-Knight\AppData\Local\Google\Chrome\User Data\DevToolsActivePort`), local Ollama (`:11434`) and LM Studio (`:1234`) were not running (`ECONNREFUSED`), and no signed-in browser sessions exist in this environment. Per verification rules, **no live Chrome test is claimed as PASS**.
+> **Environment Blocker:** Automated Chrome DevTools connection remained unavailable (`ENOENT` on `%LOCALAPPDATA%\Google\Chrome\User Data\DevToolsActivePort`), local Ollama (`:11434`) and LM Studio (`:1234`) were not running (`ECONNREFUSED`), and no signed-in browser sessions exist in this environment. Per verification rules, **no live Chrome test is claimed as PASS**.
 
 | ID | Manual Test Area | Status | Notes / Reproduction |
 | --- | --- | --- | --- |

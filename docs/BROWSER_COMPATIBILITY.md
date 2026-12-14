@@ -9,10 +9,10 @@ WriteRight uses a shared WebExtensions codebase (`src/platform/` + `src/editors/
 | Chrome | Available (`writeright-1.0.0-chrome.zip`) | Built and validated | Pending |
 | Edge | Available (`writeright-1.0.0-edge.zip`) | Built and validated | Pending |
 | Brave | Available (`writeright-1.0.0-brave.zip`) | Built and validated | Pending |
-| Opera | Available (`writeright-1.0.0-opera.zip`) | Built and validated | Pending |
-| Vivaldi | Available (`writeright-1.0.0-vivaldi.zip`) | Built and validated | Pending |
+| Opera | Available (`writeright-1.0.0-opera.zip`) | Built and validated | Not Installed |
+| Vivaldi | Available (`writeright-1.0.0-vivaldi.zip`) | Built and validated | Not Installed |
 | Firefox | Available (`writeright-1.0.0-firefox.zip`) | Built and validated | Pending |
-| Safari | Not available | Conversion guide only | Not tested |
+| Safari | Not available | Conversion guide only | Not Installed |
 
 > **Verification Note:** Automated unit and mocked integration tests (`153 / 153` passing) verify shared logic, manifest validity, and browser API adapters, **not** live browser execution. Live manual testing in each browser is tracked in [PHASE_21_MANUAL_TEST_GUIDE.md](PHASE_21_MANUAL_TEST_GUIDE.md).
 

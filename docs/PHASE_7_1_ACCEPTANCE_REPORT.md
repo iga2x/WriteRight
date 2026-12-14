@@ -43,7 +43,7 @@ All 6 required sentences verified in `tests/grammar-engine.test.js`:
 Real Chrome DevTools browser acceptance testing was attempted via the Chrome DevTools browser agent (`f367749c-3988-48e2-985d-ea26c2055d7a`) and **could not connect to Chrome**:
 
 - **Error:** `Could not connect to Chrome. Check if Chrome is running and remote debugging is enabled by going to chrome://inspect/#remote-debugging.`
-- **Cause:** `ENOENT` — `C:\Users\Dark-Knight\AppData\Local\Google\Chrome\User Data\DevToolsActivePort` does not exist.
+- **Cause:** `ENOENT` — `%LOCALAPPDATA%\Google\Chrome\User Data\DevToolsActivePort` does not exist.
 
 Because Chrome was unreachable, **no live Chrome browser tests were executed** in this run:
 

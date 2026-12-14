@@ -28,12 +28,27 @@ WriteRight uses a shared codebase with browser-specific production packages gene
 | Google Chrome | `writeright-1.0.0-chrome.zip` | Built & validated | Pending | [Install Chrome](docs/INSTALL_CHROME.md) |
 | Microsoft Edge | `writeright-1.0.0-edge.zip` | Built & validated | Pending | [Install Edge](docs/INSTALL_EDGE.md) |
 | Brave | `writeright-1.0.0-brave.zip` | Built & validated | Pending | [Install Brave](docs/INSTALL_BRAVE.md) |
-| Opera | `writeright-1.0.0-opera.zip` | Built & validated | Pending | [Install Opera](docs/INSTALL_OPERA.md) |
-| Vivaldi | `writeright-1.0.0-vivaldi.zip` | Built & validated | Pending | [Install Vivaldi](docs/INSTALL_VIVALDI.md) |
+| Opera | `writeright-1.0.0-opera.zip` | Built & validated | Not Installed | [Install Opera](docs/INSTALL_OPERA.md) |
+| Vivaldi | `writeright-1.0.0-vivaldi.zip` | Built & validated | Not Installed | [Install Vivaldi](docs/INSTALL_VIVALDI.md) |
 | Mozilla Firefox | `writeright-1.0.0-firefox.zip` | Built & validated (MV3 `background.scripts`, Gecko ≥ 115) | Pending | [Install Firefox](docs/INSTALL_FIREFOX.md) |
-| Apple Safari | Not available | Conversion guide only (macOS + Xcode required) | Not tested | [Safari Guide](docs/SAFARI_INSTALLATION.md) |
+| Apple Safari | Not available | Conversion guide only (macOS + Xcode required) | Not Installed | [Safari Guide](docs/SAFARI_INSTALLATION.md) |
 
-> **Note:** WriteRight has not yet been published to official browser extension stores. Current packages are installed locally in developer / temporary add-on mode.
+> **Note:** WriteRight has not yet been published to official browser extension stores. Installing the release ZIPs locally uses **Developer mode** (**Load unpacked** in Chromium browsers) or **Load Temporary Add-on** (`about:debugging` in Firefox); normal browser-store installation will not require Developer mode once published.
+
+---
+
+## Release Downloads (`v1.0.0`)
+
+Download the browser-specific package from **[GitHub Releases (`v1.0.0`)](https://github.com/iga2x/WriteRight/releases/tag/v1.0.0)** (or build locally in `dist/packages/`):
+
+- `writeright-1.0.0-chrome.zip` — Google Chrome (MV3)
+- `writeright-1.0.0-edge.zip` — Microsoft Edge (MV3)
+- `writeright-1.0.0-firefox.zip` — Mozilla Firefox 115+ (MV3 Event Page)
+- `writeright-1.0.0-brave.zip` — Brave (MV3)
+- `writeright-1.0.0-opera.zip` — Opera (MV3)
+- `writeright-1.0.0-vivaldi.zip` — Vivaldi (MV3)
+- `SHA256SUMS.txt` — SHA-256 checksums for all six archives
+- Full release notes: [docs/RELEASE_v1.0.0.md](docs/RELEASE_v1.0.0.md) · Changelog: [CHANGELOG.md](CHANGELOG.md)
 
 ---
 
@@ -86,6 +101,7 @@ Then open the popup → **Grammar checking** → **Local LanguageTool Server** (
 - **Canvas document editors:** Google Docs and Microsoft Word Online render text on a canvas and are honestly reported as unsupported rather than silently failing.
 - **Browser-restricted pages:** `chrome://`, `edge://`, `about:`, extension stores, closed Shadow DOM, and inaccessible cross-origin iframes cannot be modified by extensions.
 - **Document length cap:** Checks cover up to the first `20,000` characters and display a **Partially checked** status on longer documents.
+- **Multi-editor AI Apply context (Phase 27 pending):** Grammar suggestions and writing scores are isolated independently per writing field, whereas binding an AI rewrite preview across focus changes to a stable target-editor label/ID is planned for Phase 27 — keep focus in the intended editor when clicking **Apply** on an AI rewrite.
 - **Offline accuracy:** The built-in English spell-checker and rule engine are a fast offline baseline, not a substitute for neural cloud NLP models. See [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) and [docs/PHASE_19_ACCURACY_LIMITATIONS.md](docs/PHASE_19_ACCURACY_LIMITATIONS.md).
 
 ---
@@ -95,18 +111,18 @@ Then open the popup → **Grammar checking** → **Local LanguageTool Server** (
 Zero external `npm` dependencies; requires Node.js 18+ only for running tests and build scripts.
 
 ```powershell
-# Run all automated tests (153 tests)
+# Run all automated tests (156 tests)
 $tests = (Get-ChildItem tests -Filter *.test.js | ForEach-Object { $_.FullName }); node --test @tests
 
 # Build all 6 browser targets (dist/chrome .. dist/firefox) and Safari readiness notice
 node scripts/build-browsers.js
 ```
 
-Release ZIPs and SHA-256 checksums are generated under `dist/packages/` and `dist/release/`.
+Release builds, ZIPs, and SHA-256 checksums are generated under `dist/release/v1.0.0/` and `dist/packages/`.
 
 ---
 
 ## Contributing & License
 
-- **Contributing:** Open an issue or pull request with clear reproduction steps; keep zero runtime dependencies, preserve local-first privacy defaults, and run the full `node --test` suite before submitting changes.
-- **License:** No `LICENSE` file is currently present in this repository. All rights are reserved by the repository owner until an explicit open-source or proprietary license file is added.
+- **Contributing & Security:** See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+- **License:** See [LICENSE](LICENSE) (Copyright © 2026 WriteRight Contributors; all rights reserved unless superseded by an explicit open-source license chosen by the repository owner).
