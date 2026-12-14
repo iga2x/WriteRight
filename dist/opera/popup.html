@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>WriteRight</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <div class="logo">W</div>
+    <div class="brand">
+      <div class="name">WriteRight</div>
+      <div class="tag">Your writing assistant</div>
+    </div>
+    <label class="switch" title="Enable WriteRight everywhere">
+      <input type="checkbox" id="enabled" />
+      <span></span>
+    </label>
+  </header>
+
+  <section class="stats">
+    <div><b id="fixes">0</b><small>fixes accepted</small></div>
+    <div><b id="checks">0</b><small>texts checked</small></div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <div>
+        <div class="label">Check on <span id="siteName">this site</span></div>
+        <div class="hint">Turn off for sites where you don't want suggestions</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="site" />
+        <span></span>
+      </label>
+    </div>
+    <div class="row">
+      <div>
+        <div class="label">Page status <span id="pageStatusPill" class="pill">Checking…</span></div>
+        <div id="pageStatusDetail" class="hint">Checking active editor compatibility…</div>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <div class="label">Language</div>
+      </div>
+      <select id="language">
+        <option value="auto">Auto-detect</option>
+        <option value="en-US">English (US)</option>
+        <option value="en-GB">English (UK)</option>
+        <option value="en-CA">English (Canada)</option>
+        <option value="en-AU">English (Australia)</option>
+        <option value="de-DE">German</option>
+        <option value="fr">French</option>
+        <option value="es">Spanish</option>
+        <option value="pt-BR">Portuguese (BR)</option>
+        <option value="pt-PT">Portuguese (PT)</option>
+        <option value="it">Italian</option>
+        <option value="nl">Dutch</option>
+        <option value="pl-PL">Polish</option>
+        <option value="ru-RU">Russian</option>
+        <option value="uk-UA">Ukrainian</option>
+      </select>
+    </div>
+    <div class="row">
+      <div>
+        <div class="label">Strict mode</div>
+        <div class="hint">Extra style &amp; clarity suggestions</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="picky" aria-label="Strict mode" />
+        <span></span>
+      </label>
+    </div>
+    <div class="row">
+      <div>
+        <label class="label" for="theme">Theme</label>
+      </div>
+      <select id="theme" aria-label="Color theme">
+        <option value="auto">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </div>
+  </section>
+
+  <details class="card">
+    <summary>Personal dictionary <span id="dictCount" class="pill">0</span></summary>
+    <form id="dictForm" class="inline">
+      <input id="dictWord" placeholder="Add a new word (e.g. bro)…" autocomplete="off" aria-label="Quick add word" />
+      <button type="submit">Add</button>
+    </form>
+    <input id="dictSearch" class="dict-search" placeholder="Search saved words…" autocomplete="off" aria-label="Search personal dictionary" />
+    <div id="dictStatus" class="hint" aria-live="polite" style="margin:4px 0"></div>
+    <ul id="dictList"></ul>
+    <div id="dictDetailEditor" class="dict-detail-box" hidden>
+      <div class="dict-edit-header">
+        <div>
+          <div style="font-size:11px;color:var(--text-muted)">Editing saved word</div>
+          <strong id="dictEditWordLabel" style="font-size:14px"></strong>
+        </div>
+        <button type="button" id="dictRenameToggle" class="secondary" style="font-size:11px;padding:3px 7px">Edit word</button>
+      </div>
+      <div class="dict-form-grid">
+        <label id="dictRenameRow" class="field" hidden>Rename word <input id="dictDetWord" autocomplete="off" /></label>
+        <div class="dict-autofill-bar" style="margin:6px 0;padding:6px 8px;border-radius:6px;background:var(--surface);border:1px solid var(--divider)">
+          <input id="dictContextHint" placeholder="Optional context (e.g. finance vs river)" autocomplete="off" style="width:100%;font-size:11.5px;margin-bottom:5px" aria-label="Optional meaning context" />
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" id="dictAutoFill" style="font-size:11.5px;padding:4px 8px">Auto-fill details</button>
+            <button type="button" id="dictOnlineLookup" class="secondary" style="font-size:11.5px;padding:4px 8px" title="Look up this single word online (dictionaryapi.dev)">Online lookup</button>
+            <button type="button" id="dictAiEnrich" class="secondary" style="font-size:11.5px;padding:4px 8px" title="Generate suggested details using your configured AI provider">AI enrich</button>
+          </div>
+          <div id="dictAutofillStatus" class="hint" aria-live="polite" style="font-size:11px;margin-top:4px"></div>
+          <div id="dictSensePicker" hidden style="margin-top:6px;display:flex;flex-direction:column;gap:4px"></div>
+        </div>
+        <label class="field" title="A simple explanation of what this word means">Definition / meaning <input id="dictDetDef" placeholder="Informal shortening of brother…" /></label>
+        <div class="dict-two-col">
+          <label class="field" title="Role in a sentence, such as Noun, Verb, Adjective, or Abbreviation">Part of speech <input id="dictDetPos" placeholder="Noun / form of address" /></label>
+          <label class="field">Language <input id="dictDetLang" value="English" /></label>
+        </div>
+        <div class="dict-two-col">
+          <label class="field" title="Kind of word (slang, acronym, product name, technical term, etc.)">Category
+            <select id="dictDetCat">
+              <option value="custom">Custom</option>
+              <option value="informal">Informal / Slang</option>
+              <option value="abbreviation">Abbreviation</option>
+              <option value="acronym">Acronym</option>
+              <option value="technical">Technical</option>
+              <option value="brand">Brand / Product</option>
+              <option value="proper-noun">Proper noun</option>
+              <option value="regional">Regional</option>
+              <option value="dialect">Dialect</option>
+              <option value="name">Personal name</option>
+            </select>
+          </label>
+          <label class="field" title="Whether this word fits casual chat, formal writing, or technical docs">Formality
+            <select id="dictDetFormality">
+              <option value="neutral">Neutral</option>
+              <option value="informal">Informal</option>
+              <option value="formal">Formal</option>
+              <option value="technical">Technical</option>
+            </select>
+          </label>
+        </div>
+        <label class="field" title="Closely connected words, e.g. brother for bro">Related words <input id="dictDetRelated" placeholder="brother, sibling" /></label>
+        <label class="field" title="Where this word is normally used, e.g. casual chat, work email, tech docs">Usage contexts <input id="dictDetContexts" placeholder="Casual conversation, messaging, social media" /></label>
+        <label class="field" title="Other words with a similar meaning">Synonyms <input id="dictDetSynonyms" placeholder="mate, buddy" /></label>
+        <label class="field">Example sentences (one per line) <textarea id="dictDetExamples" rows="2" placeholder="Thanks, bro!&#10;My bro helped me yesterday."></textarea></label>
+        <label class="field">Notes <input id="dictDetNotes" placeholder="Optional personal notes…" /></label>
+        <label class="field">Source reference <input id="dictDetRef" placeholder="Built-in, online, AI, or personal note" /></label>
+        <div class="actions" style="display:flex;gap:6px;margin-top:8px">
+          <button type="button" id="dictDetSave">Save details</button>
+          <button type="button" id="dictDetCancel" class="secondary">Cancel</button>
+        </div>
+      </div>
+    </div>
+    <div class="dict-io">
+      <button type="button" id="dictExport" class="secondary">Export JSON</button>
+      <select id="dictImportMode" aria-label="Import mode" style="flex:1;font-size:11.5px;padding:4px 6px">
+        <option value="merge">Import: Merge</option>
+        <option value="replace">Import: Replace</option>
+      </select>
+      <button type="button" id="dictImport" class="secondary">Import JSON</button>
+      <input type="file" id="dictImportFile" accept=".json,application/json" style="display:none" />
+    </div>
+  </details>
+
+  <details class="card" open>
+    <summary>Grammar checking <span id="grammarBadge" class="pill">Built-in</span></summary>
+    <label class="field">Grammar engine
+      <select id="grammarProvider" style="width:100%;margin-top:3px" aria-label="Choose grammar checking mode">
+        <option value="builtin">Built-in WriteRight Grammar (Recommended — Offline)</option>
+        <option value="languagetool-cloud">LanguageTool Cloud (External service)</option>
+        <option value="languagetool-local">Local LanguageTool Server (Self-hosted)</option>
+      </select>
+    </label>
+    <div id="grammarInfo" class="hint" style="background:var(--surface-2);padding:8px 10px;border-radius:8px;margin:6px 0;line-height:1.45"></div>
+    <label id="cloudConsentRow" class="field" style="display:none;align-items:flex-start;gap:6px;margin:8px 0">
+      <input type="checkbox" id="grammarCloudConsent" style="width:auto;margin-top:2px" />
+      <span>I understand my writing text will be sent to LanguageTool Cloud for grammar checking.</span>
+    </label>
+    <details id="grammarAdvanced" style="margin:6px 0">
+      <summary style="font-size:12px;color:var(--text-subtle)">Advanced settings (endpoint &amp; credentials)</summary>
+      <label class="field">Server URL
+        <input id="apiUrl" placeholder="http://localhost:8010/v2" />
+      </label>
+      <label class="field">LanguageTool Username (for Cloud Plus)
+        <input id="username" autocomplete="off" />
+      </label>
+      <label class="field">LanguageTool API key (stored locally on this device only)
+        <input id="apiKey" type="password" autocomplete="off" />
+      </label>
+    </details>
+    <div class="inline">
+      <button id="saveApi" type="button">Save</button>
+      <button id="testGrammar" type="button" style="background:var(--surface-2);color:var(--text)">Test Connection</button>
+      <button id="resetGrammar" type="button" title="Reset to recommended Built-in offline mode" style="background:var(--surface-2);color:var(--text)">Reset</button>
+    </div>
+    <div class="inline" style="justify-content:space-between;margin-top:4px">
+      <span id="grammarConnStatus" class="pill">Status: READY</span>
+      <span id="apiStatus" class="hint"></span>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>Optional AI assistant <span class="pill">Opt-in</span></summary>
+    <div class="row" style="padding-top:4px">
+      <div>
+        <div class="label">Enable AI rewriting</div>
+        <div class="hint">Off by default; LanguageTool remains primary</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="aiEnabled" aria-label="Enable optional AI assistant" />
+        <span></span>
+      </label>
+    </div>
+    <p id="aiPrivacyNote" class="hint">AI only runs when you explicitly click an AI action on selected text — never automatically on full documents.</p>
+    <label class="field">Primary provider
+      <select id="aiProvider" style="width:100%;margin-top:3px">
+        <option value="ollama">Local Ollama (localhost:11434)</option>
+        <option value="lmstudio">LM Studio (localhost:1234)</option>
+        <option value="openai-compatible">Custom OpenAI-compatible</option>
+        <option value="gemini">Google Gemini (Cloud)</option>
+        <option value="groq">GroqCloud</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="cohere">Cohere</option>
+        <option value="sambanova">SambaNova</option>
+        <option value="nvidia">NVIDIA NIM</option>
+        <option value="anthropic">Anthropic (Cloud)</option>
+      </select>
+    </label>
+    <div class="inline" style="justify-content:space-between">
+      <span id="aiKeyStatus" class="pill">Key: Not configured</span>
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px">
+        <input type="checkbox" id="aiProviderEnabled" checked /> Enabled
+      </label>
+    </div>
+    <div class="inline" style="justify-content:space-between;font-size:11px">
+      <span id="aiMockStatus" class="pill">Mock: MOCK TEST PASSED</span>
+      <span id="aiConnStatus" class="pill">Live: NOT CONFIGURED</span>
+    </div>
+    <div id="aiLastMeta" class="hint" style="font-size:11px;margin:2px 0">Last HTTP: — · Duration: —</div>
+    <div id="aiLastTested" class="hint" style="font-size:11px;margin:2px 0 4px">Last successful live test: Never</div>
+    <p id="aiFreeTier" class="hint" style="margin:2px 0 6px"></p>
+    <label class="field">Endpoint URL
+      <input id="aiEndpoint" placeholder="http://localhost:11434/api/chat" />
+    </label>
+    <label class="field">Model ID
+      <input id="aiModel" placeholder="llama3.2" autocomplete="off" />
+    </label>
+    <label class="field">API key (stored in chrome.storage.local — not a hardened secrets vault)
+      <input id="aiApiKey" type="password" autocomplete="off" />
+    </label>
+    <div class="row" style="padding:6px 0">
+      <div>
+        <div class="label" style="font-size:12px">Allow fallback provider</div>
+        <div class="hint">Off by default; never switches providers without consent</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="aiAllowFallback" aria-label="Allow fallback to other enabled AI providers" />
+        <span></span>
+      </label>
+    </div>
+    <div class="inline">
+      <button id="saveAi" type="button">Save</button>
+      <button id="testAi" type="button" style="background:var(--surface-2);color:var(--text)">Test Connection</button>
+      <span id="aiStatus" class="hint"></span>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary>About WriteRight <span id="aboutVersion" class="pill">v1.0.0</span></summary>
+    <div style="font-size:12px;color:var(--text-subtle);line-height:1.5">
+      <div><strong>Detected browser:</strong> <span id="aboutBrowser">Detecting…</span></div>
+      <div><strong>Build type:</strong> <span id="aboutBuild">Manifest V3 (Offline-first)</span></div>
+      <div style="margin-top:4px">Built-in offline spelling &amp; grammar, Smart Personal Dictionary, universal editor detection, optional LanguageTool, and opt-in AI rewriting.</div>
+      <div class="hint" style="margin-top:4px">Browser detection identifies your runtime environment; website support still depends on each editor's DOM compatibility.</div>
+    </div>
+  </details>
+
+  <footer>
+    <a href="#" id="openSetup">Setup wizard</a>
+    <a href="#" id="openHelp">Help Center</a>
+    <a href="#" id="demo">Demo</a>
+  </footer>
+
+  <script src="src/platform/browser-detection.js"></script>
+  <script src="personal-dictionary.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

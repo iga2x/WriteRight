@@ -29,7 +29,21 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["spell-engine.js", "grammar-engine.js", "editor-adapters.js", "content.js"],
+      "js": [
+        "spell-engine.js",
+        "personal-dictionary.js",
+        "grammar-engine.js",
+        "src/editors/framework-adapter.js",
+        "src/editors/editor-classifier.js",
+        "src/editors/textarea-adapter.js",
+        "src/editors/contenteditable-adapter.js",
+        "src/editors/shadow-dom-adapter.js",
+        "src/editors/iframe-adapter.js",
+        "src/editors/editor-registry.js",
+        "src/editors/editor-lifecycle.js",
+        "editor-adapters.js",
+        "content.js"
+      ],
       "run_at": "document_idle",
       "all_frames": true,
       "match_about_blank": true
