@@ -449,6 +449,7 @@
       add(base.slice(0, -1) + 'ier');
       add(base.slice(0, -1) + 'iest');
       add(base.slice(0, -1) + 'ily');
+      add(base + 'ing');
     } else {
       add(base + 's');
     }

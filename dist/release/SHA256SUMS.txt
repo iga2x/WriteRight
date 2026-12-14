@@ -1,3 +1,3 @@
-﻿d69f95265d50f1110972ac44057bbc4162aa52982f1cbd62fa5ccd2d33f6e596  writeright-1.0.0-chrome-web-store.zip
-3405740f0b8644cb9067a067376e314760d0ada2fe2c62e9c59a72881b647fc9  writeright-1.0.0-github.zip
-475aaff823f8bb0e181e5065032c1c20143b4d34fafc4a78f1c71d458687c956  writeright-1.0.0-manual.zip
+﻿e1c54282339ca1806ab937aae1db8ee4ba7ce5804b42bbbba1810123651a020f  writeright-1.0.0-chrome-web-store.zip
+d5b9dfdbe1d199fb8ce0c1deaa550a0f2a35166903b22dd233869f74731fdce3  writeright-1.0.0-github.zip
+bc8501951d646c9800a7ba4be5a5a5e8bb7c1f83bf7c69c57f52cd01eb06faf2  writeright-1.0.0-manual.zip

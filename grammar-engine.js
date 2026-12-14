@@ -19,6 +19,16 @@
     return null;
   }
 
+  function getDictionaryEngine() {
+    if (root && root.WriteRightDictionary) return root.WriteRightDictionary;
+    if (typeof require === 'function') {
+      try {
+        return require('./personal-dictionary.js');
+      } catch { /* personal-dictionary.js optional */ }
+    }
+    return null;
+  }
+
   // ----------------------------------------------------------------- helpers
   function safeStr(val, fallback = '') {
     if (val == null) return fallback;
@@ -994,17 +1004,29 @@
       enableLocalRules = true,
       enableOfflineSpelling = true,
       personalDictionary = null,
+      dictionaryEntries = null,
       filterWhitespace = true,
     } = options;
 
     const ltList = Array.isArray(rawLtMatches) ? rawLtMatches : [];
     const localList = enableLocalRules ? detectContextualErrors(text) : [];
+    const dictEngine = getDictionaryEngine();
+    const combinedDictWords = [
+      ...(Array.isArray(personalDictionary) ? personalDictionary : []),
+      ...(dictEngine && Array.isArray(dictionaryEntries) ? dictEngine.extractWordList(dictionaryEntries) : []),
+    ];
     const spellEngine = enableLocalRules && enableOfflineSpelling ? getSpellEngine() : null;
-    const spellList = spellEngine ? spellEngine.checkSpelling(text, { personalDictionary }) : [];
+    const spellList = spellEngine
+      ? spellEngine.checkSpelling(text, { personalDictionary: combinedDictWords.length ? combinedDictWords : null })
+      : [];
+    const dictContextList =
+      enableLocalRules && dictEngine && Array.isArray(dictionaryEntries) && dictionaryEntries.length
+        ? dictEngine.detectDictionaryContextIssues(text, dictionaryEntries)
+        : [];
 
     // 1. Normalize & validate all candidates against the exact original text
     const candidates = [];
-    for (const raw of [...localList, ...ltList, ...spellList]) {
+    for (const raw of [...localList, ...ltList, ...spellList, ...dictContextList]) {
       const m = normalizeRawMatch(raw, text, idGenerator);
       if (!m) continue;
       if (filterWhitespace && isFalseWhitespaceMatch(m, text)) continue;
@@ -1114,46 +1136,75 @@
     return { ok: true, beforeText, afterText, edit, undoEntry };
   }
 
-  function applyAllCorrectionsToState(state) {
-    if (!state || !Array.isArray(state.matches)) return { ok: false, count: 0 };
-    const beforeText = state.text;
-    const fixable = state.matches
+  function planBatchReplacement(originalText, matches, options = {}) {
+    if (typeof originalText !== 'string' || !Array.isArray(matches) || !matches.length) {
+      return { ok: false, count: 0, originalText: originalText || '', expectedText: originalText || '', edits: [] };
+    }
+    const { skipAmbiguous = true } = options;
+    const candidates = matches
       .filter(
         (m) =>
           m &&
           Array.isArray(m.replacements) &&
           m.replacements.length > 0 &&
-          !m.ambiguous &&
-          m.confidence !== 'low' &&
-          validateMatchAgainstText(m, beforeText)
+          (!skipAmbiguous || (!m.ambiguous && m.confidence !== 'low')) &&
+          validateMatchAgainstText(m, originalText)
       )
-      .sort((a, b) => b.offset - a.offset);
+      .sort((a, b) => a.offset - b.offset || b.length - a.length);
 
-    if (!fixable.length) return { ok: false, count: 0 };
-
-    let curText = beforeText;
-    let boundary = Infinity;
-    const appliedIds = new Set();
-    const edits = [];
-
-    for (const m of fixable) {
-      if (m.offset + m.length > boundary) continue;
-      if (!validateMatchAgainstText(m, curText)) continue;
+    // Single forward pass: select non-overlapping edits and construct exact expectedText
+    const forwardEdits = [];
+    let cursor = 0;
+    let out = '';
+    for (const m of candidates) {
+      if (m.offset < cursor) continue;
       const rep = m.replacements[0];
       if (typeof rep !== 'string' || rep === 'null' || rep === 'undefined' || rep === m.errorText) continue;
-      curText = curText.slice(0, m.offset) + rep + curText.slice(m.offset + m.length);
-      boundary = m.offset;
-      appliedIds.add(m.id);
-      edits.push({
+      out += originalText.slice(cursor, m.offset) + rep;
+      cursor = m.offset + m.length;
+      forwardEdits.push({
         offset: m.offset,
         length: m.length,
+        start: m.offset,
+        end: m.offset + m.length,
         errorText: m.errorText,
         replacement: rep,
         match: { ...m },
       });
     }
+    out += originalText.slice(cursor);
 
-    if (!edits.length) return { ok: false, count: 0 };
+    if (!forwardEdits.length || out === originalText) {
+      return { ok: false, count: 0, originalText, expectedText: originalText, edits: [] };
+    }
+
+    const descendingEdits = [...forwardEdits].reverse();
+    return {
+      ok: true,
+      count: descendingEdits.length,
+      originalText,
+      expectedText: out,
+      edits: descendingEdits,
+    };
+  }
+
+  function verifyReplacementResult(actualText, expectedText) {
+    return {
+      ok: typeof actualText === 'string' && actualText === expectedText,
+      actualText: typeof actualText === 'string' ? actualText : '',
+      expectedText: typeof expectedText === 'string' ? expectedText : '',
+    };
+  }
+
+  function applyAllCorrectionsToState(state) {
+    if (!state || !Array.isArray(state.matches)) return { ok: false, count: 0 };
+    const beforeText = state.text;
+    const plan = planBatchReplacement(beforeText, state.matches, { skipAmbiguous: true });
+    if (!plan.ok) return { ok: false, count: 0 };
+
+    const curText = plan.expectedText;
+    const edits = plan.edits;
+    const appliedIds = new Set(edits.map((e) => e.match.id));
 
     const remaining = state.matches.filter((m) => !appliedIds.has(m.id));
     const shifted = shiftMatches(remaining, beforeText, curText);
@@ -1435,6 +1486,8 @@
     validateMatchAgainstText,
     shiftMatches,
     applyCorrectionToState,
+    planBatchReplacement,
+    verifyReplacementResult,
     applyAllCorrectionsToState,
     undoLastCorrectionInState,
     dismissMatchInState,

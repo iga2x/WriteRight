@@ -1,59 +1,128 @@
-# WriteRight — a Grammarly-style Chrome extension
+# WriteRight — Offline-First Multi-Browser Writing Assistant
 
-Real-time grammar, spelling, punctuation and style checking in (almost) every text box on the web.
+**Version:** `1.0.0` (Manifest V3)
 
-## Features
+WriteRight is a privacy-first browser extension that checks spelling, grammar, punctuation, and clarity directly inside web writing areas. It works **100% offline out of the box** without requiring an account, API key, Docker, or cloud backend — and supports browser-specific packages for Chromium browsers and Mozilla Firefox.
 
-- **Works everywhere**: `<textarea>`, text `<input>`, and rich-text `contenteditable` editors (Gmail, LinkedIn, Reddit, Notion, and more), including iframes.
-- **Colour-coded underlines** in Grammarly's four categories: Correctness (red), Clarity (blue), Engagement (green), Delivery (purple).
-- **Suggestion cards**: hover or click an underline, then apply a fix in one click, dismiss it, or add the word to your dictionary.
-- **Status badge** in the corner of the active field shows the issue count. While a check runs, it shows a spinner.
-- **Review panel** with an overall writing score, counts per category, a list of every suggestion, and **Accept all**.
-- **Underlines follow your typing**: offsets shift as you type, so underlines stay in place until the next check comes back.
-- **Fixes support undo**: changes go through `execCommand('insertText')`, so <kbd>Ctrl</kbd>+<kbd>Z</kbd> works, and so do React/ProseMirror/Draft-style editors.
-- **Popup settings**: global on/off, per-site on/off, language (or auto-detect), strict mode, personal dictionary, a custom or self-hosted server, and LanguageTool Premium credentials.
-- **Isolated UI**: all overlay UI lives in a closed Shadow DOM, so page CSS can't break it.
+---
 
-## Install (developer mode)
+## Main Features
 
-1. Open `chrome://extensions`.
-2. Turn on **Developer mode** (top right).
-3. Click **Load unpacked** and select this `writeright` folder.
-4. A welcome/demo page opens with sample text full of mistakes. Click into it.
+- **Offline Built-in Spelling & Grammar (Default):** Compact SymSpell English spell-checker (~23,000+ inflected word forms) paired with deterministic contextual grammar rules (`spell-engine.js` + `grammar-engine.js`). Zero writing text leaves your device by default.
+- **Universal Editor Detection (`src/editors/`):** Automatically detects `<textarea>`, text `<input>`, standalone search inputs, `contenteditable`, `plaintext-only`, ARIA `role="textbox"`, rich-text editors (Lexical, Slate, ProseMirror/TipTap, Quill, CKEditor, TinyMCE, Draft.js), open Shadow DOM, and accessible same-origin iframes — while skipping passwords, OTP/payment fields, navigation search bars, and code editors.
+- **Verified Corrections & Undo:** Strikethrough suggestion diffs, clickable alternatives for ambiguous spellings, Accept, Dismiss, Accept All (high-confidence only, with post-edit verification and automatic rollback on mismatch), and Undo.
+- **Four Colour-Coded Categories & Writing Score (0–100):** Correctness (red), Clarity (blue), Engagement (green), and Delivery (purple), with Spelling and Grammar & Style separated in the review panel and honest status badges (never showing a green checkmark while checking, errored, empty, or partially checked).
+- **Smart Personal Dictionary (`personal-dictionary.js`):** Sequential workflow with **Quick Add** for new words, **Search**, on-demand **Add details / Edit** (definition, part of speech, category, formality, related words, usage contexts, examples, synonyms, notes, source reference), optional formal-context Delivery reminders, and validated **JSON Import / Export** (`Merge` and `Replace`).
+- **Optional LanguageTool Integration:** Switch from Built-in mode to your own **LanguageTool Cloud** account (requires explicit privacy consent) or a self-hosted **Local LanguageTool Server** (`http://localhost:8010/v2`).
+- **Optional AI Writing Assistant (Opt-In, Off by Default):** 10 on-demand writing actions (Rewrite, Clarity, Professional/Casual/Formal tone, Shorten, Expand, Explain grammar, Alternatives, Paragraph structure) with preview + explicit **Apply**, **Copy**, **Discard**, and **Undo**.
+- **Light, Dark, and System Themes:** Isolated Shadow DOM overlay, First-Run Setup Wizard (`setup.html`), built-in Help Center (`help.html`), and keyboard shortcuts (`Alt+Shift+W`, `Esc`).
 
-## How it works
+---
 
-```
-content.js  ──(text)──▶  background.js  ──HTTPS──▶  LanguageTool API (/v2/check)
-    ▲                          │
-    └──────(matches)───────────┘
-```
+## Supported Browsers
 
-| File | Role |
-| --- | --- |
-| `manifest.json` | MV3 manifest |
-| `background.js` | Service worker: calls the API, caches results (LRU), and throttles requests |
-| `content.js` | Finds fields, mirrors textarea layout to measure text positions, draws underlines, and handles the card, badge and panel |
-| `popup.html/css/js` | Toolbar popup with settings and stats |
-| `welcome.html` | Demo page (it loads `content.js` itself because content scripts don't run on extension pages) |
+WriteRight uses a shared codebase with browser-specific production packages generated by `scripts/build-browsers.js`. See [docs/BROWSER_COMPATIBILITY.md](docs/BROWSER_COMPATIBILITY.md) for the full matrix.
 
-## Grammar engine
+| Browser | Package | Build Status | Real Browser Verification | Install Guide |
+|---|---|---|---|---|
+| Google Chrome | `writeright-1.0.0-chrome.zip` | Built & validated | Pending | [Install Chrome](docs/INSTALL_CHROME.md) |
+| Microsoft Edge | `writeright-1.0.0-edge.zip` | Built & validated | Pending | [Install Edge](docs/INSTALL_EDGE.md) |
+| Brave | `writeright-1.0.0-brave.zip` | Built & validated | Pending | [Install Brave](docs/INSTALL_BRAVE.md) |
+| Opera | `writeright-1.0.0-opera.zip` | Built & validated | Not Installed | [Install Opera](docs/INSTALL_OPERA.md) |
+| Vivaldi | `writeright-1.0.0-vivaldi.zip` | Built & validated | Not Installed | [Install Vivaldi](docs/INSTALL_VIVALDI.md) |
+| Mozilla Firefox | `writeright-1.0.0-firefox.zip` | Built & validated (MV3 `background.scripts`, Gecko ≥ 115) | Pending | [Install Firefox](docs/INSTALL_FIREFOX.md) |
+| Apple Safari | Not available | Conversion guide only (macOS + Xcode required) | Not Installed | [Safari Guide](docs/SAFARI_INSTALLATION.md) |
 
-By default, WriteRight uses its **Built-in offline grammar checker** (zero internet, no API key, no Docker required).
+> **Note:** WriteRight has not yet been published to official browser extension stores. Installing the release ZIPs locally uses **Developer mode** (**Load unpacked** in Chromium browsers) or **Load Temporary Add-on** (`about:debugging` in Firefox); normal browser-store installation will not require Developer mode once published.
 
-For optional deeper multi-language checking, you can switch in the popup to **LanguageTool Cloud** (with your authorized LanguageTool plan and explicit privacy consent) or self-host a **Local LanguageTool Server**:
+---
+
+## Release Downloads (`v1.0.0`)
+
+Download the browser-specific package from **[GitHub Releases (`v1.0.0`)](https://github.com/iga2x/WriteRight/releases/tag/v1.0.0)** (or build locally in `dist/packages/`):
+
+- `writeright-1.0.0-chrome.zip` — Google Chrome (MV3)
+- `writeright-1.0.0-edge.zip` — Microsoft Edge (MV3)
+- `writeright-1.0.0-firefox.zip` — Mozilla Firefox 115+ (MV3 Event Page)
+- `writeright-1.0.0-brave.zip` — Brave (MV3)
+- `writeright-1.0.0-opera.zip` — Opera (MV3)
+- `writeright-1.0.0-vivaldi.zip` — Vivaldi (MV3)
+- `SHA256SUMS.txt` — SHA-256 checksums for all six archives
+- Full release notes: [docs/RELEASE_v1.0.0.md](docs/RELEASE_v1.0.0.md) · Changelog: [CHANGELOG.md](CHANGELOG.md)
+
+---
+
+## Quick Installation
+
+1. Build or extract the package for your browser from `dist/<browser>/` (or `dist/packages/writeright-1.0.0-<browser>.zip`).
+2. Follow your browser's installation guide above (e.g., `chrome://extensions` → Developer mode → **Load unpacked** → select `dist/chrome`, or Firefox `about:debugging` → **Load Temporary Add-on** → select `dist/firefox/manifest.json`).
+3. Complete the First-Run Setup Wizard (`setup.html`) and choose **Built-in WriteRight Grammar** to start immediately with zero API keys or Docker.
+
+---
+
+## Screenshots
+
+Genuine `1280×800` screenshots are planned for capture from the live production build prior to browser-store submission (see [docs/STORE_LISTING.md](docs/STORE_LISTING.md) for the 4-shot capture plan). No fabricated screenshots are included.
+
+---
+
+## Optional AI Providers
+
+The AI Writing Assistant is **off by default** and never runs automatically on full documents. Supported providers:
+- **Local (on-device):** Ollama (`http://localhost:11434/api/chat`), LM Studio (`http://localhost:1234/v1/chat/completions`), Custom OpenAI-compatible.
+- **Cloud (user's own API key, stored in `chrome.storage.local`):** GroqCloud (`openai/gpt-oss-120b`), Google Gemini (`gemini-3.8-flash` via Interactions API), OpenRouter, Cohere, SambaNova, NVIDIA NIM, Anthropic.
+
+---
+
+## Optional LanguageTool Setup
+
+To use a self-hosted local LanguageTool server (optional; not required for Built-in mode):
 
 ```powershell
 docker run -d --name languagetool -p 8010:8010 erikvl87/languagetool
 ```
 
-Then open the popup → **Grammar checking**, choose **Local LanguageTool Server** (`http://localhost:8010/v2`), click **Save**, and click **Test Connection**.
+Then open the popup → **Grammar checking** → **Local LanguageTool Server** (`http://localhost:8010/v2`) → **Save** → **Test Connection**.
 
-## Opting a field out
+---
 
-Add `data-gramm="false"` or `data-writeright="off"` to an element. Code editors (CodeMirror, Monaco, Ace) are skipped automatically, and so are inputs that look like usernames, emails, searches or passwords.
+## Privacy & Permissions
 
-## Limitations
+- **Local-first default:** Built-in spelling & grammar and the Smart Personal Dictionary run locally in your browser with zero network transmission.
+- **Optional cloud features:** LanguageTool Cloud and cloud AI providers transmit text **only** after explicit user opt-in and action.
+- **API keys:** Stored in browser local extension storage (`storage.local`), never hardcoded or synced to cloud profiles. Note that browser local storage is not a hardened hardware secrets vault.
+- **Minimal permissions:** `storage`, `activeTab`, `https://api.languagetool.org/*` (for optional LanguageTool Cloud), and user-gesture `optional_host_permissions` (`*://*/*`) requested only when configuring custom/local servers or AI endpoints.
+- **No tracking:** WriteRight never collects browsing history, passwords, payment fields, cookies, or analytics. See [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md).
 
-- Google Docs draws text on a canvas, so it isn't supported (Grammarly uses a special integration there).
-- Only the first 20,000 characters of a field are checked.
+---
+
+## Limitations & Troubleshooting
+
+- **Canvas document editors:** Google Docs and Microsoft Word Online render text on a canvas and are honestly reported as unsupported rather than silently failing.
+- **Browser-restricted pages:** `chrome://`, `edge://`, `about:`, extension stores, closed Shadow DOM, and inaccessible cross-origin iframes cannot be modified by extensions.
+- **Document length cap:** Checks cover up to the first `20,000` characters and display a **Partially checked** status on longer documents.
+- **Multi-editor AI Apply context (Phase 27 pending):** Grammar suggestions and writing scores are isolated independently per writing field, whereas binding an AI rewrite preview across focus changes to a stable target-editor label/ID is planned for Phase 27 — keep focus in the intended editor when clicking **Apply** on an AI rewrite.
+- **Offline accuracy:** The built-in English spell-checker and rule engine are a fast offline baseline, not a substitute for neural cloud NLP models. See [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md) and [docs/PHASE_19_ACCURACY_LIMITATIONS.md](docs/PHASE_19_ACCURACY_LIMITATIONS.md).
+
+---
+
+## Development, Testing & Packaging
+
+Zero external `npm` dependencies; requires Node.js 18+ only for running tests and build scripts.
+
+```powershell
+# Run all automated tests (156 tests)
+$tests = (Get-ChildItem tests -Filter *.test.js | ForEach-Object { $_.FullName }); node --test @tests
+
+# Build all 6 browser targets (dist/chrome .. dist/firefox) and Safari readiness notice
+node scripts/build-browsers.js
+```
+
+Release builds, ZIPs, and SHA-256 checksums are generated under `dist/release/v1.0.0/` and `dist/packages/`.
+
+---
+
+## Contributing & License
+
+- **Contributing & Security:** See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+- **License:** See [LICENSE](LICENSE) (Copyright © 2026 WriteRight Contributors; all rights reserved unless superseded by an explicit open-source license chosen by the repository owner).
