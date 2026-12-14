@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>WriteRight — Setup Wizard</title>
+  <link rel="icon" href="icons/icon32.png" />
+  <style>
+    :root { --brand:#15c39a; --brand-h:#11a985; --bg:#f6f7f9; --surface:#fff; --surface2:#f1f3f5; --text:#1f2328; --muted:#6b7280; --border:#e5e7eb; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#111418; --surface:#1a1f26; --surface2:#242b35; --text:#eef1f5; --muted:#9aa4b2; --border:#2a3340; }
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+    main { max-width:660px; margin:40px auto; padding:0 20px 60px; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:26px 28px; box-shadow:0 8px 30px rgba(0,0,0,.06); }
+    .top { display:flex; align-items:center; gap:12px; margin-bottom:18px; }
+    .logo { width:38px; height:38px; border-radius:50%; background:var(--brand); color:#fff; font-weight:800; font-size:20px; display:flex; align-items:center; justify-content:center; }
+    .step-ind { margin-left:auto; font-size:12px; color:var(--muted); background:var(--surface2); padding:3px 10px; border-radius:999px; }
+    h1 { margin:0 0 8px; font-size:24px; }
+    p { color:var(--muted); margin:0 0 14px; }
+    .step { display:none; }
+    .step.active { display:block; }
+    .opt { display:block; border:1px solid var(--border); border-radius:12px; padding:14px 16px; margin-bottom:10px; cursor:pointer; }
+    .opt.selected { border-color:var(--brand); box-shadow:0 0 0 2px rgba(21,195,154,.25); }
+    .opt-title { font-weight:700; display:flex; align-items:center; gap:8px; }
+    .tag { font-size:11px; background:var(--surface2); color:var(--text); padding:1px 7px; border-radius:999px; font-weight:600; }
+    .tag.rec { background:rgba(21,195,154,.16); color:#0f8f6f; }
+    .facts { font-size:12.5px; color:var(--muted); margin-top:6px; }
+    label.field { display:block; font-size:13px; margin:10px 0; }
+    label.field input { display:block; width:100%; margin-top:4px; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; }
+    .nav { display:flex; gap:8px; justify-content:space-between; margin-top:22px; flex-wrap:wrap; }
+    button { border:0; border-radius:8px; padding:9px 16px; font:inherit; font-weight:600; cursor:pointer; background:var(--brand); color:#fff; }
+    button:hover { background:var(--brand-h); }
+    button.sec { background:var(--surface2); color:var(--text); }
+    .box { background:var(--surface2); border-radius:10px; padding:12px 14px; font-size:13.5px; margin:12px 0; }
+    #testOut { font-size:13px; margin-top:8px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="card">
+      <div class="top">
+        <div class="logo">W</div>
+        <strong>WriteRight Setup</strong>
+        <span id="stepBadge" class="step-ind">Step 1 of 6</span>
+      </div>
+
+      <!-- Step 1: Welcome -->
+      <section class="step active" data-step="1">
+        <h1>Welcome to WriteRight</h1>
+        <p>WriteRight works right out of the box — no account, no API key, no Docker, and no server required.</p>
+        <div class="box">You can start using the private, offline Built-in grammar checker immediately, or optionally connect LanguageTool in the next step.</div>
+        <div class="nav">
+          <button id="skipNow" type="button" class="sec">Skip &amp; use Built-in now</button>
+          <button type="button" data-next>Get started →</button>
+        </div>
+      </section>
+
+      <!-- Step 2: Choose grammar checking -->
+      <section class="step" data-step="2">
+        <h1>Choose how grammar is checked</h1>
+        <p>You can change this anytime from the WriteRight popup.</p>
+        <label class="opt selected" data-mode="builtin">
+          <div class="opt-title"><input type="radio" name="gmode" value="builtin" checked /> Built-in WriteRight Grammar <span class="tag rec">Recommended</span></div>
+          <div class="facts">Works offline · No internet · No API key · No Docker · Text never leaves your device · Free</div>
+        </label>
+        <label class="opt" data-mode="languagetool-cloud">
+          <div class="opt-title"><input type="radio" name="gmode" value="languagetool-cloud" /> LanguageTool Cloud <span class="tag">Optional</span></div>
+          <div class="facts">Requires internet &amp; your authorized LanguageTool account/plan · No Docker · Text is sent to LanguageTool · Plan costs may apply</div>
+        </label>
+        <label class="opt" data-mode="languagetool-local">
+          <div class="opt-title"><input type="radio" name="gmode" value="languagetool-local" /> Your Own Local LanguageTool Server <span class="tag">Self-hosted</span></div>
+          <div class="facts">No internet required · No API key · Requires running your own server (e.g., Docker) · Text stays on your computer · Cloud Premium/AI rules not included</div>
+        </label>
+        <div class="nav">
+          <button type="button" class="sec" data-prev>← Back</button>
+          <button type="button" data-next>Continue →</button>
+        </div>
+      </section>
+
+      <!-- Step 3: Configure selected option -->
+      <section class="step" data-step="3">
+        <h1 id="cfgTitle">Configure grammar checker</h1>
+        <div id="cfgBuiltin" class="box">No setup needed! Built-in WriteRight Grammar runs locally inside Chrome with zero external dependencies.</div>
+        <div id="cfgCloud" style="display:none">
+          <p>Enter your authorized LanguageTool Cloud credentials (stored locally on this device only).</p>
+          <label class="field">Cloud Endpoint URL <input id="wCloudUrl" value="https://api.languagetoolplus.com/v2" /></label>
+          <label class="field">LanguageTool Username <input id="wCloudUser" autocomplete="off" /></label>
+          <label class="field">LanguageTool API Key <input id="wCloudKey" type="password" autocomplete="off" /></label>
+        </div>
+        <div id="cfgLocal" style="display:none">
+          <p>Enter your self-hosted LanguageTool server URL (default: <code>http://localhost:8010/v2</code>).</p>
+          <label class="field">Local Server URL <input id="wLocalUrl" value="http://localhost:8010/v2" /></label>
+        </div>
+        <div class="nav">
+          <button type="button" class="sec" data-prev>← Back</button>
+          <button type="button" data-next>Continue →</button>
+        </div>
+      </section>
+
+      <!-- Step 4: Privacy & text transmission -->
+      <section class="step" data-step="4">
+        <h1>Privacy &amp; data handling</h1>
+        <div id="privSummary" class="box"></div>
+        <label id="wConsentRow" style="display:none;gap:8px;align-items:flex-start;margin:10px 0;font-size:14px">
+          <input type="checkbox" id="wConsent" style="margin-top:4px" />
+          <span>I understand and consent to sending my writing text to LanguageTool Cloud for grammar checking.</span>
+        </label>
+        <div class="box">Optional AI rewriting is <strong>off by default</strong>. If you ever enable it later, it only runs when you explicitly click Run on selected text and always asks for your approval before applying changes.</div>
+        <div class="nav">
+          <button type="button" class="sec" data-prev>← Back</button>
+          <button id="privNext" type="button">Continue →</button>
+        </div>
+      </section>
+
+      <!-- Step 5: Test configuration -->
+      <section class="step" data-step="5">
+        <h1>Test your setup</h1>
+        <p>Verify your selected grammar mode before finishing (optional — you can skip this step).</p>
+        <button id="wTestBtn" type="button">Test Connection</button>
+        <div id="testOut" class="box">Ready to test.</div>
+        <div class="nav">
+          <button type="button" class="sec" data-prev>← Back</button>
+          <button id="saveFinish" type="button">Save &amp; Finish →</button>
+        </div>
+      </section>
+
+      <!-- Step 6: Finish -->
+      <section class="step" data-step="6">
+        <h1>You're all set!</h1>
+        <p>WriteRight is ready to help you write clearly across the web.</p>
+        <div class="nav">
+          <button id="openHelpBtn" type="button" class="sec">Open Help Center</button>
+          <button id="openDemoBtn" type="button">Try the Demo Page →</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="setup.js"></script>
+</body>
+</html>

@@ -32,6 +32,8 @@
   ];
 
   let settings = { ...DEFAULTS };
+  let dictionaryEntries = [];
+  const DictEngine = globalThis.WriteRightDictionary || null;
   const states = new WeakMap();
   const ignored = new Set();
   let active = null; // state of the field currently being assisted
@@ -504,8 +506,15 @@
   }
 
   const ignoreKey = (m) => m.ruleId + '|' + m.errorText;
+  function getCombinedDictSet() {
+    const words = [
+      ...(settings.dictionary || []),
+      ...(DictEngine ? DictEngine.extractWordList(dictionaryEntries) : []),
+    ];
+    return new Set(words.map((w) => String(w).toLowerCase()));
+  }
   function filterMatches(list) {
-    const dict = new Set((settings.dictionary || []).map((w) => w.toLowerCase()));
+    const dict = getCombinedDictSet();
     return list.filter((m) => !ignored.has(ignoreKey(m)) && !(m.isSpelling && dict.has(m.errorText.toLowerCase())));
   }
 
@@ -566,6 +575,7 @@
       matches = Engine.processMatches(checkedText, rawMatches, {
         idGenerator: () => ++idSeq,
         personalDictionary: settings.dictionary,
+        dictionaryEntries,
       });
     } else {
       matches = rawMatches
@@ -1039,14 +1049,25 @@
     if (!valid) return null;
     if (typeof rep !== 'string' || rep === 'null' || rep === 'undefined' || rep === m.errorText) return null;
 
+    const expected = cur.slice(0, m.offset) + rep + cur.slice(m.offset + m.length);
     const replaced = s.adapter.replace(m.offset, m.offset + m.length, rep);
-    if (!replaced) return null;
-
     const after = s.adapter.getText();
+
+    // Never report success or clear suggestions if the editor text does not match expected
+    if (!replaced || after !== expected) {
+      s.text = after;
+      s.error = 'Could not safely apply this correction in this editor. You can edit the word manually.';
+      s.status = 'error';
+      s.lastCheckedKey = '';
+      return null;
+    }
+
     const edit = { offset: m.offset, length: m.length, errorText: m.errorText, replacement: rep, match: { ...m } };
     const remaining = s.matches.filter((x) => x.id !== m.id);
     s.matches = shiftMatches(remaining, cur, after);
     s.text = after;
+    s.error = '';
+    s.lastCheckedKey = '';
 
     if (recordUndo) {
       s.undoStack = [
@@ -1054,7 +1075,11 @@
         { type: 'single', beforeText: cur, afterText: after, edits: [edit] },
       ].slice(-MAX_UNDO);
     }
-    if (schedule) scheduleCheck(s);
+    if (schedule) {
+      // Never award a premature 100 score before re-checking actual resulting text
+      if (!s.matches.length) s.status = 'checking';
+      scheduleCheck(s, 0);
+    }
     return edit;
   }
 
@@ -1070,7 +1095,9 @@
       panelSig = '';
       renderPanel(s);
     } else {
-      scheduleCheck(s, 0);
+      panelSig = '';
+      renderPanel(s);
+      scheduleCheck(s, 300);
     }
     scheduleRender();
   }
@@ -1078,31 +1105,76 @@
   function acceptAll(s) {
     refresh(s, { schedule: false });
     const beforeText = s.adapter.getText();
-    const list = s.matches
-      .filter((m) => m.replacements.length && !m.ambiguous && m.confidence !== 'low')
-      .sort((a, b) => b.offset - a.offset);
-    let boundary = Infinity;
-    const edits = [];
-    for (const m of list) {
-      if (m.offset + m.length > boundary) continue;
-      const edit = applyMatch(s, m, m.replacements[0], { recordUndo: false, schedule: false });
-      if (edit) {
-        edits.push(edit);
-        boundary = m.offset;
-      }
+    const plan = Engine && typeof Engine.planBatchReplacement === 'function'
+      ? Engine.planBatchReplacement(beforeText, s.matches, { skipAmbiguous: true })
+      : null;
+
+    if (!plan || !plan.ok || !plan.edits.length) {
+      hideCard();
+      scheduleRender();
+      return;
     }
-    if (edits.length) {
-      const afterText = s.adapter.getText();
-      s.undoStack = [
-        ...(s.undoStack || []),
-        { type: 'batch', beforeText, afterText, edits },
-      ].slice(-MAX_UNDO);
-      bumpFixes(edits.length);
-      scheduleCheck(s);
+
+    // Atomic single-pass replacement for textarea/input and virtualized rich-text editors
+    // (prevents multi-step selection race conditions such as Lexical duplicating words)
+    const preferAtomic =
+      typeof s.adapter.replaceAllAtomic === 'function' &&
+      (s.el.tagName === 'TEXTAREA' || s.el.tagName === 'INPUT' || !!s.adapter.virtualized);
+
+    let appliedOk = false;
+    let usedAtomic = false;
+    if (preferAtomic) {
+      usedAtomic = true;
+      appliedOk = s.adapter.replaceAllAtomic(plan.expectedText) && s.adapter.getText() === plan.expectedText;
+    } else {
+      let ok = true;
+      for (const e of plan.edits) {
+        const stepBefore = s.adapter.getText();
+        const stepExpected = stepBefore.slice(0, e.offset) + e.replacement + stepBefore.slice(e.offset + e.length);
+        if (stepBefore.slice(e.offset, e.offset + e.length) !== e.errorText) {
+          ok = false;
+          break;
+        }
+        if (!s.adapter.replace(e.offset, e.offset + e.length, e.replacement) || s.adapter.getText() !== stepExpected) {
+          ok = false;
+          break;
+        }
+      }
+      appliedOk = ok && s.adapter.getText() === plan.expectedText;
+    }
+
+    const actualAfter = s.adapter.getText();
+    if (!appliedOk || actualAfter !== plan.expectedText) {
+      // Verification failed: never report success or show a false 100 score
+      s.text = actualAfter;
+      s.status = 'error';
+      s.error = 'Could not verify all replacements in this editor. Please apply suggestions one by one or edit manually.';
+      s.lastCheckedKey = '';
+      hideCard();
       panelSig = '';
       renderPanel(s);
+      scheduleRender();
+      scheduleCheck(s, 300);
+      return;
     }
+
+    const appliedIds = new Set(plan.edits.map((e) => e.match.id));
+    const remaining = s.matches.filter((m) => !appliedIds.has(m.id));
+    s.matches = shiftMatches(remaining, beforeText, actualAfter);
+    s.text = actualAfter;
+    s.error = '';
+    s.lastCheckedKey = '';
+    s.undoStack = [
+      ...(s.undoStack || []),
+      { type: 'batch', atomic: usedAtomic, beforeText, afterText: actualAfter, edits: plan.edits },
+    ].slice(-MAX_UNDO);
+    bumpFixes(plan.edits.length);
+    // Mark checking until actual text is re-verified so score never fakes 100
+    if (!s.matches.length) s.status = 'checking';
+    scheduleCheck(s, 0);
     hideCard();
+    panelSig = '';
+    renderPanel(s);
     scheduleRender();
   }
 
@@ -1118,23 +1190,34 @@
       return false;
     }
 
-    // Revert edits in reverse application order (left-to-right for batch, since batch applied right-to-left)
-    const toRevert = [...entry.edits].reverse();
-    let ok = true;
-    for (const e of toRevert) {
-      const nowText = s.adapter.getText();
-      if (nowText.slice(e.offset, e.offset + e.replacement.length) !== e.replacement) {
-        ok = false;
-        break;
+    let ok = false;
+    if ((entry.atomic || s.adapter.virtualized) && typeof s.adapter.replaceAllAtomic === 'function') {
+      ok = s.adapter.replaceAllAtomic(entry.beforeText) && s.adapter.getText() === entry.beforeText;
+    } else {
+      // Revert edits in reverse application order (left-to-right for batch, since batch applied right-to-left)
+      const toRevert = [...entry.edits].reverse();
+      ok = true;
+      for (const e of toRevert) {
+        const nowText = s.adapter.getText();
+        if (nowText.slice(e.offset, e.offset + e.replacement.length) !== e.replacement) {
+          ok = false;
+          break;
+        }
+        if (!s.adapter.replace(e.offset, e.offset + e.replacement.length, e.errorText)) {
+          ok = false;
+          break;
+        }
       }
-      if (!s.adapter.replace(e.offset, e.offset + e.replacement.length, e.errorText)) {
-        ok = false;
-        break;
-      }
+      ok = ok && s.adapter.getText() === entry.beforeText;
     }
 
     if (!ok) {
-      scheduleCheck(s, 0);
+      s.status = 'error';
+      s.error = 'Could not verify undo in this editor.';
+      s.lastCheckedKey = '';
+      panelSig = '';
+      renderPanel(s);
+      scheduleCheck(s, 300);
       return false;
     }
 
@@ -1151,6 +1234,9 @@
     merged.sort((a, b) => a.offset - b.offset);
     s.text = afterUndo;
     s.matches = merged;
+    s.error = '';
+    s.status = 'done';
+    s.lastCheckedKey = '';
     hideCard();
     panelSig = '';
     renderPanel(s);
@@ -1172,6 +1258,13 @@
     if (word && !settings.dictionary.includes(word)) {
       settings.dictionary = [...settings.dictionary, word];
       if (alive()) chrome.storage.sync.set({ dictionary: settings.dictionary });
+    }
+    if (word && DictEngine) {
+      const res = DictEngine.addOrUpdateEntry(dictionaryEntries, { word }, { allowUpdate: false });
+      if (res.ok) {
+        dictionaryEntries = res.entries;
+        if (alive()) chrome.storage.local.set({ dictionaryEntries });
+      }
     }
     s.matches = filterMatches(s.matches);
     hideCard();
@@ -1672,12 +1765,38 @@
         return false;
       }
       if (active && active.el && active.el.isConnected) {
+        const catLabel = (active.adapter && active.adapter.category) || active.kind;
+        const engineTag = active.adapter && active.adapter.richEngine ? ` (${active.adapter.richEngine})` : '';
+        const hasText = typeof active.text === 'string' && active.text.trim().length >= (active.minChars || 3);
         if (active.status === 'checking') {
-          sendResponse({ state: 'checking', label: 'Checking text', editorKind: active.kind, detail: `Checking ${active.kind} editor…` });
+          sendResponse({ state: 'checking', label: 'Checking your message…', editorKind: active.kind, category: catLabel, detail: `Checking ${catLabel}${engineTag}…` });
         } else if (active.matches.length > 0) {
-          sendResponse({ state: 'suggestions', label: `Suggestions available (${active.matches.length})`, editorKind: active.kind, count: active.matches.length, detail: `${active.kind} editor supported.` });
+          sendResponse({
+            state: 'suggestions',
+            label: `${active.matches.length} suggestion${active.matches.length === 1 ? '' : 's'} available`,
+            editorKind: active.kind,
+            category: catLabel,
+            count: active.matches.length,
+            detail: `Writing area supported: ${catLabel}${engineTag}${active.partial ? ' (partially checked)' : ''}.`,
+          });
+        } else if (!hasText || active.status !== 'done') {
+          sendResponse({
+            state: 'detected',
+            label: 'Writing area detected — ready to check',
+            editorKind: active.kind,
+            category: catLabel,
+            count: 0,
+            detail: `Active ${catLabel}${engineTag} detected. Type to check.`,
+          });
         } else {
-          sendResponse({ state: 'supported', label: 'Editor supported', editorKind: active.kind, count: 0, detail: `Active ${active.kind} editor is supported.` });
+          sendResponse({
+            state: 'supported',
+            label: 'Writing area supported',
+            editorKind: active.kind,
+            category: catLabel,
+            count: 0,
+            detail: `Active ${catLabel}${engineTag} checked — no issues found${active.partial ? ' in checked portion' : ''}.`,
+          });
         }
         return false;
       }
@@ -1685,7 +1804,7 @@
         sendResponse({ state: 'unsupported', label: 'Unsupported editor', detail: lastUnsupported.reason });
         return false;
       }
-      sendResponse({ state: 'idle', label: 'Site allowed', detail: 'Click into a text box to start checking.' });
+      sendResponse({ state: 'idle', label: 'Site allowed', detail: 'Content script loaded. Click into a writing area to start checking.' });
       return false;
     });
   }
@@ -1745,26 +1864,39 @@
     scheduleRender();
   }, 800);
 
-  // Detect dynamically added/removed editors (SPAs such as Gmail, LinkedIn, Reddit, Notion)
-  let obsPending = false;
-  const domObserver = typeof MutationObserver !== 'undefined'
-    ? new MutationObserver(() => {
-        if (obsPending) return;
-        obsPending = true;
-        requestAnimationFrame(() => {
-          obsPending = false;
+  // Detect dynamically added/removed editors and editable attribute changes (SPAs, modal composers)
+  const lifecycle = Adapters && Adapters.EditorLifecycle
+    ? new Adapters.EditorLifecycle({
+        target: document.documentElement,
+        onMutation: () => {
           if (active && !active.el.isConnected) {
             deactivate();
           }
           if (!active && isOn()) {
             maybeActivateFocused();
           }
-        });
+        },
       })
     : null;
-  if (domObserver && document.documentElement) {
-    domObserver.observe(document.documentElement, { childList: true, subtree: true });
-  }
+  if (lifecycle) lifecycle.start();
+  const domObserver = lifecycle
+    ? { disconnect: () => lifecycle.stop() }
+    : (typeof MutationObserver !== 'undefined'
+        ? (() => {
+            let obsPending = false;
+            const obs = new MutationObserver(() => {
+              if (obsPending) return;
+              obsPending = true;
+              requestAnimationFrame(() => {
+                obsPending = false;
+                if (active && !active.el.isConnected) deactivate();
+                if (!active && isOn()) maybeActivateFocused();
+              });
+            });
+            if (document.documentElement) obs.observe(document.documentElement, { childList: true, subtree: true });
+            return obs;
+          })()
+        : null);
 
   // ---------------------------------------------------------------- settings
   function maybeActivateFocused() {
@@ -1774,6 +1906,16 @@
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.dictionaryEntries) {
+      dictionaryEntries = Array.isArray(changes.dictionaryEntries.newValue) ? changes.dictionaryEntries.newValue : [];
+      if (active) {
+        active.matches = filterMatches(active.matches);
+        active.lastCheckedKey = '';
+        scheduleCheck(active, 50);
+      }
+      scheduleRender();
+      return;
+    }
     if (area !== 'sync') return;
     for (const k of Object.keys(changes)) {
       if (k in DEFAULTS) settings[k] = changes[k].newValue ?? DEFAULTS[k];
@@ -1797,7 +1939,17 @@
 
   chrome.storage.sync.get(DEFAULTS, (s) => {
     settings = { ...DEFAULTS, ...s };
-    applyOverlayTheme();
-    maybeActivateFocused();
+    if (alive() && chrome.storage && chrome.storage.local) {
+      chrome.storage.local.get({ dictionaryEntries: [] }, (loc) => {
+        dictionaryEntries = DictEngine
+          ? DictEngine.mergeLegacyAndRichEntries(settings.dictionary, loc && loc.dictionaryEntries)
+          : (Array.isArray(loc && loc.dictionaryEntries) ? loc.dictionaryEntries : []);
+        applyOverlayTheme();
+        maybeActivateFocused();
+      });
+    } else {
+      applyOverlayTheme();
+      maybeActivateFocused();
+    }
   });
 })();
